@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `DbQueue` now stores explicit availability dates in the queue's timezone, preserving delays across timezones.
+
 ## [3.4.0] - 2026-11-24
 
 ### Added
