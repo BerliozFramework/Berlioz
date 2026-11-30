@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `getContents()` now reads from the current cursor to EOF as specified by PSR-7. On an empty stream,
   `$stream->write('x'); $stream->getContents();` now returns `''` instead of `'x'`. To read an entire seekable
   stream, use `(string) $stream` or call `$stream->rewind()` before `$stream->getContents()`.
-  Streams created from strings or copies start at position zero.
+  Streams created from strings or copies start at position zero, so an immediate `write()` now overwrites from the
+  beginning. To append, call `$stream->seek(0, SEEK_END)` before writing.
 
 ## [3.4.0] - 2026-11-24
 
