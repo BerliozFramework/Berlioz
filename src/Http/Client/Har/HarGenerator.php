@@ -18,6 +18,7 @@ use Berlioz\Http\Client\Components\CookieParserTrait;
 use Berlioz\Http\Client\Exception\HttpClientException;
 use Berlioz\Http\Client\History\HistoryEntry;
 use Berlioz\Http\Client\Session;
+use Berlioz\Http\Message\Stream\StreamReader;
 use Berlioz\Http\Message\Uri;
 use DateTimeImmutable;
 use ElGigi\HarParser\Builder as HarBuilder;
@@ -169,11 +170,14 @@ class HarGenerator
      */
     protected function getRequest(RequestInterface $request, array $cookies): Har\Request
     {
-        if ($request->getBody()->getSize() > 0) {
+        $body = $request->getBody();
+        $size = $body->getSize() ?? -1;
+        $text = ($size !== 0 || !$body->isSeekable()) ? StreamReader::readAll($body) : '';
+        if ('' !== $text) {
             $postData = new Har\PostData(
                 mimeType: $request->getHeader('Content-Type')[0] ?? 'text/plain',
                 params: [],
-                text: $request->getBody()->getContents(),
+                text: $text,
             );
         }
 
@@ -208,7 +212,7 @@ class HarGenerator
             ),
             postData: $postData ?? null,
             headersSize: -1,
-            bodySize: $request->getBody()->getSize(),
+            bodySize: $size >= strlen($text) ? $size : -1,
         );
     }
 
@@ -248,16 +252,27 @@ class HarGenerator
 
         // Recopy stream content into memory
         $stream = $response->getBody();
-        if ($stream->isReadable() && $stream->getSize() > 0) {
+        $size = $stream->getSize();
+        if ($stream->isReadable() && ($size !== 0 || !$stream->isSeekable())) {
             $tmp = fopen('php://memory', 'w+');
-            $stream->seek(0);
-            while (!$stream->eof()) {
-                fwrite($tmp, $stream->read(8192));
+            if ($stream->isSeekable()) {
+                $position = $stream->tell();
+                $stream->rewind();
+            }
+            try {
+                while (!$stream->eof() && '' !== ($chunk = $stream->read(8192))) {
+                    fwrite($tmp, $chunk);
+                }
+            } finally {
+                if (isset($position)) {
+                    $stream->seek($position);
+                }
             }
         }
 
+        $contentSize = isset($tmp) ? ftell($tmp) : ($size ?? -1);
         $content = new Har\Content(
-            size: $response->getBody()->getSize(),
+            size: $contentSize,
             compression: null,
             mimeType: $response->getHeader('Content-Type')[0] ?? 'text/plain',
             text: $tmp ?? null,
@@ -272,7 +287,7 @@ class HarGenerator
             content: $content,
             redirectURL: $response->getHeader('Location')[0] ?? '',
             headersSize: -1,
-            bodySize: $response->getBody()->getSize(),
+            bodySize: $size !== null && $size >= $contentSize ? $size : -1,
         );
     }
 

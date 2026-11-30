@@ -14,11 +14,11 @@ declare(strict_types=1);
 
 namespace Berlioz\Http\Message\Stream;
 
-use Exception;
 use InvalidArgumentException;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 use Stringable;
+use Throwable;
 
 abstract class AbstractStream implements StreamInterface, Stringable
 {
@@ -61,29 +61,12 @@ abstract class AbstractStream implements StreamInterface, Stringable
         );
     }
 
-    /**
-     * Reads all data from the stream into a string, from the beginning to end.
-     *
-     * This method MUST attempt to seek to the beginning of the stream before
-     * reading data and read the stream until the end is reached.
-     *
-     * Warning: This could attempt to load a large amount of data into memory.
-     *
-     * This method MUST NOT raise an exception in order to conform with PHP's
-     * string casting operations.
-     *
-     * @see http://php.net/manual/en/language.oop5.magic.php#object.tostring
-     * @return string
-     */
+    /** @inheritDoc */
     public function __toString(): string
     {
-        if (false === is_resource($this->fp)) {
-            return '';
-        }
-
         try {
-            return $this->getContents();
-        } catch (Exception) {
+            return StreamReader::readAll($this);
+        } catch (Throwable) {
             return '';
         }
     }
@@ -159,19 +142,9 @@ abstract class AbstractStream implements StreamInterface, Stringable
      */
     public function getContents(): string
     {
-        $currentPosition = $this->tell();
-        if ($this->isSeekable()) {
-            $this->rewind();
-        }
         $contents = '';
-
-        while (false === $this->eof()) {
-            $contents .= $this->read(4096);
-        }
-
-        // Restore position
-        if ($this->isSeekable()) {
-            $this->seek($currentPosition);
+        while (!$this->eof() && '' !== ($chunk = $this->read(4096))) {
+            $contents .= $chunk;
         }
 
         return $contents;

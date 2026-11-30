@@ -38,7 +38,7 @@ class HectorMiddlewareTest extends TestCase
             }
         );
 
-        $this->assertEquals('FOO', $response->getBody()->getContents());
+        $this->assertEquals('FOO', (string)$response->getBody());
     }
 
     public function testProcess_entityNotFound()

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `getContents()` reads from the current cursor to EOF, including in appended and multipart streams.
+  Casting to `string` still reads a seekable stream from the beginning.
+- Multipart header detection no longer consumes non-seekable parts before they are sent.
+
 ## [3.4.0] - 2026-11-24
 
 ### Added

@@ -29,6 +29,6 @@ class MemoryStreamTest extends TestCase
         $stream = new MemoryStream('Foo bar');
 
         $this->assertInstanceOf(MemoryStream::class, $stream);
-        $this->assertEquals('Foo bar', $stream->getContents());
+        $this->assertEquals('Foo bar', (string)$stream);
     }
 }
