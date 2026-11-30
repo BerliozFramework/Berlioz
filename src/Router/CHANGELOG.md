@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Literal characters in route paths now match exactly: `/catalogue/C++` matches its generated URL and
+  `/sitemap.xml` no longer matches `/sitemap-xml`
+
 ## [3.4.0] - 2026-11-24
 
 ### Added
