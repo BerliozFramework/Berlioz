@@ -422,6 +422,19 @@ class MultipartStreamTest extends TestCase
         );
     }
 
+    public function testGetSize_nonSeekable(): void
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'payload');
+        fclose($writer);
+
+        $multipart = new MultipartStream('boundary');
+        $multipart->addElement('foo', 'bar');
+        $multipart->addStream('field', new Stream($reader), ['Content-Type' => 'text/plain']);
+
+        $this->assertNull($multipart->getSize());
+    }
+
     public function testAddElements()
     {
         $multipart = new MultipartStream();
@@ -591,18 +604,5 @@ class MultipartStreamTest extends TestCase
             "--{$multipart->getBoundary()}--" . MultipartStream::EOL,
             $multipart->getContents(),
         );
-    }
-
-    public function testGetSize_nonSeekable(): void
-    {
-        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
-        fwrite($writer, 'payload');
-        fclose($writer);
-
-        $multipart = new MultipartStream('boundary');
-        $multipart->addElement('foo', 'bar');
-        $multipart->addStream('field', new Stream($reader), ['Content-Type' => 'text/plain']);
-
-        $this->assertNull($multipart->getSize());
     }
 }
