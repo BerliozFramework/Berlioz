@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `MultipartStream` no longer consumes a non-seekable part to detect its content type: the part is sent with its
+  contents and `application/octet-stream`, without a `content-length` header, unless these headers are given
+
 ## [3.4.0] - 2026-11-24
 
 ### Added
