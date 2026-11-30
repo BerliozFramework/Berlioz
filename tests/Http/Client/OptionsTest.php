@@ -54,6 +54,18 @@ class OptionsTest extends TestCase
         $this->assertSame($expected2, $options2->adapter);
     }
 
+    public function testMake_retryOptions(): void
+    {
+        $initial = new Options(retry: 0, retryTime: 0);
+        $inherited = Options::make([], $initial);
+        self::assertSame(0, $inherited->retry);
+        self::assertSame(0, $inherited->retryTime);
+
+        $overridden = Options::make(['retry' => 2, 'retryTime' => 50], $initial);
+        self::assertSame(2, $overridden->retry);
+        self::assertSame(50, $overridden->retryTime);
+    }
+
     public function testMake_null()
     {
         $options = Options::make(['baseUri' => 'https://getberlioz.com:8080']);

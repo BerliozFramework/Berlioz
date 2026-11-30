@@ -473,8 +473,6 @@ class ClientTest extends TestCase
 
     public function testRetry()
     {
-        $this->expectNotToPerformAssertions();
-
         $retry = 0;
         $test = function ($request) use (&$retry) {
             if ($retry++ < 2) {
@@ -483,8 +481,11 @@ class ClientTest extends TestCase
 
             return new Response();
         };
-        $client = new Client(adapter: new FakeAdapter($test));
-        $client->get('', options: ['retryTime' => 10]);
+        $client = new Client(options: ['retry' => false], adapter: new FakeAdapter($test));
+        $response = $client->get('', options: ['retry' => 3, 'retryTime' => 0]);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(3, $retry);
     }
 
     public function testRetry_disabled()
@@ -501,6 +502,29 @@ class ClientTest extends TestCase
         };
         $client = new Client(adapter: new FakeAdapter($test));
         $client->get('', options: ['retry' => false]);
+    }
+
+    public function testSendRequest_clientRetriesDisabled(): void
+    {
+        $request = new Request('POST', 'https://example.test/orders');
+        $failure = new NetworkException(message: 'Connection lost', request: $request);
+        $attempts = 0;
+        $adapter = new FakeAdapter(function () use (&$attempts, $failure): Response {
+            if (++$attempts === 1) {
+                throw $failure;
+            }
+
+            return new Response();
+        });
+        $client = new Client(options: ['retry' => false], adapter: $adapter);
+
+        try {
+            $client->sendRequest($request);
+            self::fail('The failed POST should not have been retried.');
+        } catch (NetworkException $exception) {
+            self::assertSame($failure, $exception);
+        }
+        self::assertSame(1, $attempts);
     }
 
     public function testRetry_tooMuch()
