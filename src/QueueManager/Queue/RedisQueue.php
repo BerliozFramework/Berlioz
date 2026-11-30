@@ -306,11 +306,11 @@ readonly class RedisQueue extends AbstractQueue implements QueueInterface, Monit
 
         $this->removeFromProcessing($job);
 
-        $deletedJobsKey = $this->getDeletedJobsKey();
-        $this->redis->hset($deletedJobsKey, $job->getId(), json_encode($job));
-        if ($this->deletedJobsTtl > 0) {
-            $this->redis->expire($deletedJobsKey, $this->deletedJobsTtl);
-        }
+        $this->redis->set(
+            $this->name . ':deleted:' . $job->getId(),
+            json_encode($job),
+            $this->deletedJobsTtl > 0 ? ['ex' => $this->deletedJobsTtl] : [],
+        );
     }
 
     private function getDelayedQueueKey(): string
@@ -391,11 +391,6 @@ readonly class RedisQueue extends AbstractQueue implements QueueInterface, Monit
     private function getDeadQueueKey(): string
     {
         return $this->name . ':dead';
-    }
-
-    private function getDeletedJobsKey(): string
-    {
-        return $this->name . ':deleted';
     }
 
     private function decodeJobRaw(string $payload): ?array

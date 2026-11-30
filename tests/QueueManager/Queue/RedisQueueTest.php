@@ -10,17 +10,19 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\QueueManager\Tests\Queue;
 
 use Berlioz\QueueManager\Job\JobDescriptor;
 use Berlioz\QueueManager\Exception\QueueException;
-use Berlioz\QueueManager\Job\RedisJob;
 use Berlioz\QueueManager\Queue\MonitorableQueueInterface;
 use Berlioz\QueueManager\Queue\QueueInterface;
 use Berlioz\QueueManager\Queue\RedisQueue;
 use Berlioz\QueueManager\RateLimiter\NullRateLimiter;
 use Berlioz\QueueManager\RateLimiter\RateLimiterInterface;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use Redis;
 use RedisException;
 
@@ -157,58 +159,47 @@ class RedisQueueTest extends QueueTestCase
         $queue->freeDelayedJobs();
     }
 
-    public function testDeleteSetsTtlOnDeletedJobsKey(): void
+    public function testDeletedJobsExpireIndependently(): void
     {
-        $redisMock = $this->createMock(Redis::class);
-        $queue = new RedisQueue($redisMock, 'testQueue');
+        self::$redis->hSet('default:deleted', 'legacy', 'old payload');
+        self::$redis->expire('default:deleted', 600);
 
-        $jobMock = $this->createMock(RedisJob::class);
-        $jobMock->method('isReleased')->willReturn(false);
-        $jobMock->method('isDeleted')->willReturn(false);
-        $jobMock->method('getId')->willReturn('job-id-123');
+        $queue = new RedisQueue(redis: self::$redis, deletedJobsTtl: 1);
+        $firstId = $queue->push(new JobDescriptor('first', []));
+        $first = $queue->consume();
+        $first->delete();
+        $this->assertSame(json_encode($first), self::$redis->get('default:deleted:' . $firstId));
 
-        $redisMock
-            ->expects($this->once())
-            ->method('hset')
-            ->with(
-                'testQueue:deleted',
-                'job-id-123',
-                $this->callback(fn(string $payload) => $payload !== ''),
-            );
+        // A second worker on the same queue uses the default (one day) retention.
+        $queue = static::newQueue();
+        $secondId = $queue->push(new JobDescriptor('second', []));
+        $second = $queue->consume();
+        $second->delete();
 
-        $redisMock
-            ->expects($this->once())
-            ->method('expire')
-            ->with('testQueue:deleted', 86400);
+        sleep(2);
+        $this->assertFalse(self::$redis->get('default:deleted:' . $firstId));
+        $this->assertSame(json_encode($second), self::$redis->get('default:deleted:' . $secondId));
+        $remaining = self::$redis->ttl('default:deleted:' . $secondId);
+        $this->assertGreaterThan(0, $remaining);
+        $this->assertLessThanOrEqual(86400, $remaining);
 
-        $queue->delete($jobMock);
+        $this->assertSame(['legacy' => 'old payload'], self::$redis->hGetAll('default:deleted'));
+        $remaining = self::$redis->ttl('default:deleted');
+        $this->assertGreaterThan(0, $remaining);
+        $this->assertLessThanOrEqual(600, $remaining);
     }
 
-    public function testDeleteUsesCustomTtlOnDeletedJobsKey(): void
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function testDeletedJobsAreKeptWithoutExpiry(int $ttl): void
     {
-        $redisMock = $this->createMock(Redis::class);
-        $queue = new RedisQueue($redisMock, 'testQueue', new NullRateLimiter(), 3600);
+        $queue = new RedisQueue(redis: self::$redis, deletedJobsTtl: $ttl);
+        $id = $queue->push(new JobDescriptor('test', ['foo' => 'value']));
+        $job = $queue->consume();
+        $job->delete();
 
-        $jobMock = $this->createMock(RedisJob::class);
-        $jobMock->method('isReleased')->willReturn(false);
-        $jobMock->method('isDeleted')->willReturn(false);
-        $jobMock->method('getId')->willReturn('job-id-456');
-
-        $redisMock
-            ->expects($this->once())
-            ->method('hset')
-            ->with(
-                'testQueue:deleted',
-                'job-id-456',
-                $this->callback(fn(string $payload) => $payload !== ''),
-            );
-
-        $redisMock
-            ->expects($this->once())
-            ->method('expire')
-            ->with('testQueue:deleted', 3600);
-
-        $queue->delete($jobMock);
+        $this->assertSame(json_encode($job), self::$redis->get('default:deleted:' . $id));
+        $this->assertSame(-1, self::$redis->ttl('default:deleted:' . $id));
     }
 
     public function testWaitTimeReturnsAgeWhenAvailableAtIsPresent(): void
