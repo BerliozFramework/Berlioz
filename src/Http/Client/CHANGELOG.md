@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Return the original `201 Created` response without following its `Location` header
+
 ## [3.4.0] - 2026-11-24
 
 ### Added
