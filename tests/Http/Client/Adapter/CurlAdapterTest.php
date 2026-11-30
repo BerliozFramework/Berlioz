@@ -42,6 +42,8 @@ class CurlAdapterTest extends TestCase
             $response = $adapter->sendRequest(new Request('GET', 'http://localhost:8080/request.php'));
             self::assertSame(200, $response->getStatusCode());
             self::assertNotNull($adapter->getTimings());
+            self::assertNull($adapter->getTimings()->getSsl());
+            self::assertGreaterThanOrEqual(0, $adapter->getTimings()->getSend());
         }
         $before = $adapter->getTimings();
 
