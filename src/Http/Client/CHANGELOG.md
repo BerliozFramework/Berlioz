@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Return the original `201 Created` response without following its `Location` header
+- The client no longer follows `Location` on `201 Created`. It returns the original response.
+  To retrieve the created resource, request its `Location` explicitly.
 
 ## [3.4.0] - 2026-11-24
 
