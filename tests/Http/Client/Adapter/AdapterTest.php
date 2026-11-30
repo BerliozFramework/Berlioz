@@ -54,6 +54,8 @@ class AdapterTest extends TestCase
             );
 
             $this->assertEquals(200, $response->getStatusCode());
+            $this->assertSame(0, $response->getBody()->tell());
+            $this->assertStringStartsWith('GET', $response->getBody()->getContents());
 
             if (null !== $encoding) {
                 $this->assertEquals([$encoding], $response->getHeader('Content-Encoding'));

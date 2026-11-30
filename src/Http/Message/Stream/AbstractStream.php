@@ -14,11 +14,11 @@ declare(strict_types=1);
 
 namespace Berlioz\Http\Message\Stream;
 
+use Exception;
 use InvalidArgumentException;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 use Stringable;
-use Throwable;
 
 abstract class AbstractStream implements StreamInterface, Stringable
 {
@@ -61,12 +61,39 @@ abstract class AbstractStream implements StreamInterface, Stringable
         );
     }
 
-    /** @inheritDoc */
+    /**
+     * Reads all data from the stream into a string, from the beginning to end.
+     *
+     * This method MUST attempt to seek to the beginning of the stream before
+     * reading data and read the stream until the end is reached.
+     *
+     * Warning: This could attempt to load a large amount of data into memory.
+     *
+     * This method MUST NOT raise an exception in order to conform with PHP's
+     * string casting operations.
+     *
+     * @see http://php.net/manual/en/language.oop5.magic.php#object.tostring
+     * @return string
+     */
     public function __toString(): string
     {
+        if (false === is_resource($this->fp)) {
+            return '';
+        }
+
         try {
-            return StreamReader::readAll($this);
-        } catch (Throwable) {
+            if (!$this->isSeekable()) {
+                return $this->getContents();
+            }
+
+            $position = $this->tell();
+            $this->rewind();
+            try {
+                return $this->getContents();
+            } finally {
+                $this->seek($position);
+            }
+        } catch (Exception) {
             return '';
         }
     }

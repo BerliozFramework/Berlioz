@@ -59,7 +59,7 @@ class AppendStream implements StreamInterface
     public function __toString(): string
     {
         try {
-            return StreamReader::readAll($this);
+            return implode('', $this->stream);
         } catch (Throwable) {
             return '';
         }
@@ -82,12 +82,6 @@ class AppendStream implements StreamInterface
      */
     public function isSeekable(): bool
     {
-        foreach ($this->stream as $stream) {
-            if (!$stream->isSeekable()) {
-                return false;
-            }
-        }
-
         return $this->seekable;
     }
 
@@ -120,7 +114,11 @@ class AppendStream implements StreamInterface
     {
         $contents = '';
 
-        while (!$this->eof() && '' !== ($chunk = $this->read(8192))) {
+        $count = count($this->stream);
+        for ($i = $this->current; $i < $count; $i++) {
+            $this->current = $i;
+            $chunk = $this->stream[$i]->getContents();
+            $this->position += strlen($chunk);
             $contents .= $chunk;
         }
 
@@ -184,10 +182,6 @@ class AppendStream implements StreamInterface
      */
     public function eof(): bool
     {
-        if (!isset($this->stream[$this->current])) {
-            return true;
-        }
-
         if ($this->current === (count($this->stream) - 1)) {
             return end($this->stream)->eof();
         }
@@ -229,10 +223,6 @@ class AppendStream implements StreamInterface
      */
     public function rewind(): void
     {
-        if (!$this->isSeekable()) {
-            throw new RuntimeException('Unable to rewind stream');
-        }
-
         $this->current = 0;
         $this->position = 0;
 
@@ -260,20 +250,21 @@ class AppendStream implements StreamInterface
 
         $str = '';
 
-        while (strlen($str) < $length && isset($this->stream[$this->current])) {
-            $stream = $this->stream[$this->current];
-            $chunk = $stream->read($length - strlen($str));
-            $str .= $chunk;
-            $this->position += strlen($chunk);
+        do {
+            $currentStream = $this->stream[$this->current];
+            $char = $currentStream->read(1);
 
-            if ($stream->eof()) {
+            if (false === $currentStream->eof()) {
+                $str .= $char;
+                $this->position++;
+            }
+
+            if ($currentStream->eof() && false === $this->eof()) {
                 $this->current++;
-                continue;
             }
-            if ('' === $chunk) {
-                break;
-            }
-        }
+        } while (strlen($str) < $length && !$this->eof());
+
+        $this->position = min($this->position, $this->getSize());
 
         return $str;
     }

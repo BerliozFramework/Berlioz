@@ -39,7 +39,7 @@ class AppendStreamTest extends TestCase
         $this->assertSame('ar', $append->getContents());
         $this->assertSame(6, $append->tell());
         $this->assertTrue($append->eof());
-        $this->assertSame('', $append->read(1));
+        $this->assertSame('', $append->getContents());
         $this->assertSame('FooBar', (string)$append);
     }
 

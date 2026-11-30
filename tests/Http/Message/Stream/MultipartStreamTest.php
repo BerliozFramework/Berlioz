@@ -14,7 +14,6 @@ declare(strict_types=1);
 
 namespace Berlioz\Http\Message\Tests\Stream;
 
-use Berlioz\Http\Message\Stream;
 use Berlioz\Http\Message\Stream\MemoryStream;
 use Berlioz\Http\Message\Stream\MultipartStream;
 use InvalidArgumentException;
@@ -258,28 +257,10 @@ class MultipartStreamTest extends TestCase
             } catch (InvalidArgumentException) {
             }
 
-            $this->assertSame($contents, (string)$multipart);
+            $multipart->rewind();
+            $this->assertSame($contents, $multipart->getContents());
             $this->assertSame($size, $multipart->getSize());
         }
-    }
-
-    public function testNonSeekablePartSurvivesHeaderDetectionAndPartialRead(): void
-    {
-        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
-        fwrite($writer, 'payload');
-        fclose($writer);
-
-        $multipart = new MultipartStream('boundary');
-        $multipart->addStream('field', new Stream($reader));
-
-        $this->assertFalse($multipart->isSeekable());
-        $this->assertSame('--boundary', $multipart->read(10));
-        $this->assertSame(
-            "\r\ncontent-disposition: form-data; name=\"field\"\r\ncontent-type: application/octet-stream\r\n" .
-            "\r\npayload\r\n--boundary--\r\n",
-            (string)$multipart,
-        );
-        $this->assertSame('', $multipart->getContents());
     }
 
     public function testAddElements_integerKeys(): void

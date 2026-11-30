@@ -24,7 +24,7 @@ class StreamFactoryTraitTest extends TestCase
         };
         $stream = $factory->createStream('Test');
 
-        $this->assertEquals('Test', (string)$stream);
+        $this->assertEquals('Test', $stream->getContents());
     }
 
     public function testCreateStreamFromResource()

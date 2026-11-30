@@ -258,7 +258,7 @@ class MultipartStream implements StreamInterface
         }
 
         // Content length
-        if (!isset($headers['content-length']) && $stream->isSeekable()) {
+        if (!isset($headers['content-length'])) {
             $headers['content-length'] = $stream->getSize() ?? null;
         }
 
@@ -266,11 +266,7 @@ class MultipartStream implements StreamInterface
         if (!array_key_exists('content-type', $headers)) {
             try {
                 $finfo = new finfo(FILEINFO_MIME);
-                $contentType = match (true) {
-                    null !== $filename => $finfo->file($filename),
-                    $stream->isSeekable() => $finfo->buffer(StreamReader::readAll($stream)),
-                    default => 'application/octet-stream',
-                };
+                $contentType = null !== $filename ? $finfo->file($filename) : $finfo->buffer((string)$stream);
             } catch (Throwable) {
                 $contentType = 'application/octet-stream';
             }

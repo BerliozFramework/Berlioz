@@ -74,14 +74,23 @@ class StreamTest extends TestCase
     public function testGetContentsConsumesOnlyRemainingBytes(): void
     {
         $stream = (new HttpFactory())->createStream('abcdef');
-        $stream->rewind();
-
         $this->assertSame('ab', $stream->read(2));
         $this->assertSame('abcdef', (string)$stream);
         $this->assertSame('cdef', $stream->getContents());
         $this->assertSame(6, $stream->tell());
         $this->assertSame('', $stream->getContents());
         $this->assertSame('abcdef', (string)$stream);
+    }
+
+    public function testGetContentsAfterWrite(): void
+    {
+        $stream = new Stream();
+        $stream->write('x');
+
+        $this->assertSame('', $stream->getContents());
+        $this->assertSame('x', (string)$stream);
+        $stream->rewind();
+        $this->assertSame('x', $stream->getContents());
     }
 
     public function testOneWayStreamConsumesOnlyAvailableBytes(): void

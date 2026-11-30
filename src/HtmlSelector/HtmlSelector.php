@@ -110,18 +110,7 @@ class HtmlSelector
             }
         }
 
-        $body = $response->getBody();
-        if ($body->isSeekable()) {
-            $position = $body->tell();
-            $body->rewind();
-        }
-        try {
-            $contents = $body->getContents();
-        } finally {
-            if (isset($position)) {
-                $body->seek($position);
-            }
-        }
+        $contents = (string)$response->getBody();
 
         return $this->query($contents, encoding: $encoding);
     }

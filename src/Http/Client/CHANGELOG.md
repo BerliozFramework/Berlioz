@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Read complete cURL response headers, serialized history bodies and HAR request bodies when stream cursors have moved.
+- Adapter response bodies are ready to read with `getContents()`, including after gzip or deflate decoding.
+  cURL response headers, serialized history bodies and HAR request text are still read in full.
 
 ## [3.4.0] - 2026-11-24
 

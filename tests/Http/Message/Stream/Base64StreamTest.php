@@ -22,7 +22,7 @@ class Base64StreamTest extends TestCase
         $stream = new Base64Stream('foo bar');
 
         $this->assertEquals(12, $stream->getSize());
-        $this->assertEquals('Zm9vIGJhcg==', (string)$stream);
+        $this->assertEquals('Zm9vIGJhcg==', $stream->getContents());
     }
 
     public function test_multipleLine()
@@ -48,7 +48,7 @@ class Base64StreamTest extends TestCase
             "bmlhZSBjdXBpZGl0YXRlbSwgaW4gb3B0aW1pcw0KcXVpYnVzcXVlIGhvbm9yaXMgY2VydGFtZW4g\r\n" .
             "ZXQgZ2xvcmlhZTsgZXggcXVvIGluaW1pY2l0aWFzIG1heGltYXMgc2FlcGUNCmludGVyIGFtaWNp\r\n" .
             "c3NpbW9zIGV4c3RpdGlzc2Uu",
-            (string)$stream
+            $stream->getContents()
         );
     }
 }

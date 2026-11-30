@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `getContents()` reads from the current cursor to EOF, including in appended and multipart streams.
-  Casting to `string` still reads a seekable stream from the beginning.
-- Multipart header detection no longer consumes non-seekable parts before they are sent.
+- `getContents()` now reads from the current cursor to EOF as specified by PSR-7. On an empty stream,
+  `$stream->write('x'); $stream->getContents();` now returns `''` instead of `'x'`. To read an entire seekable
+  stream, use `(string) $stream` or call `$stream->rewind()` before `$stream->getContents()`.
+  Streams created from strings or copies start at position zero.
 
 ## [3.4.0] - 2026-11-24
 

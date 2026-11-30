@@ -17,7 +17,6 @@ namespace Berlioz\Http\Client\History;
 use Berlioz\Http\Client\Cookies\CookiesManager;
 use Berlioz\Http\Message\Stream;
 use Berlioz\Http\Message\Stream\MemoryStream;
-use Berlioz\Http\Message\Stream\StreamReader;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
@@ -42,9 +41,9 @@ class HistoryEntry
         return [
             'cookies' => $this->cookies,
             'request' => $this->request->withBody(new Stream()),
-            'request_body' => StreamReader::readAll($this->request->getBody()),
+            'request_body' => (string)$this->request->getBody(),
             'response' => $this->response?->withBody(new Stream()),
-            'response_body' => $this->response ? StreamReader::readAll($this->response->getBody()) : null,
+            'response_body' => null === $this->response ? null : (string)$this->response->getBody(),
             'timings' => $this->timings,
         ];
     }
@@ -54,8 +53,6 @@ class HistoryEntry
         $this->cookies = $data['cookies'];
         $this->request = $data['request']?->withBody(new MemoryStream($data['request_body']));
         $this->response = $data['response']?->withBody(new MemoryStream($data['response_body']));
-        $this->request->getBody()->rewind();
-        $this->response?->getBody()->rewind();
         $this->timings = $data['timings'];
     }
 
