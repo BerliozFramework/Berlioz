@@ -12,6 +12,7 @@
 
 namespace Berlioz\Http\Message\Tests\Stream;
 
+use Berlioz\Http\Message\Stream;
 use Berlioz\Http\Message\Stream\AppendStream;
 use Berlioz\Http\Message\Stream\MemoryStream;
 use PHPUnit\Framework\TestCase;
@@ -71,6 +72,19 @@ class AppendStreamTest extends TestCase
         $append = new AppendStream([$stream, new MemoryStream('Bar')]);
 
         $this->assertFalse($append->isSeekable());
+    }
+
+    public function testIsSeekable_nestedStream()
+    {
+        $inner = new AppendStream();
+        $outer = new AppendStream([new MemoryStream('Foo'), $inner]);
+
+        $this->assertTrue($outer->isSeekable());
+
+        $inner->addStream($this->createNonSeekableStream('Bar'));
+
+        $this->assertFalse($inner->isSeekable());
+        $this->assertFalse($outer->isSeekable());
     }
 
     public function testIsWritable()
@@ -281,6 +295,34 @@ class AppendStreamTest extends TestCase
         $append->rewind();
     }
 
+    public function testRewind_nestedNonSeekableStream()
+    {
+        $inner = new AppendStream();
+        $outer = new AppendStream([new MemoryStream('Foo'), $inner]);
+        $inner->addStream($this->createNonSeekableStream('Bar'));
+        $outer->read(2);
+
+        try {
+            $outer->rewind();
+            $this->fail('A stream with a non-seekable stream must not be rewound');
+        } catch (RuntimeException) {
+        }
+
+        $this->assertEquals(2, $outer->tell());
+        $this->assertEquals('o', $outer->read(1));
+    }
+
+    public function testSeek_nestedNonSeekableStream()
+    {
+        $this->expectException(RuntimeException::class);
+
+        $inner = new AppendStream();
+        $outer = new AppendStream([new MemoryStream('Foo'), $inner]);
+        $inner->addStream($this->createNonSeekableStream('Bar'));
+
+        $outer->seek(1);
+    }
+
     public function testWrite()
     {
         $this->expectException(RuntimeException::class);
@@ -317,5 +359,14 @@ class AppendStreamTest extends TestCase
         $stream->detach();
 
         $append->read(3);
+    }
+
+    private function createNonSeekableStream(string $contents): Stream
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, $contents);
+        fclose($writer);
+
+        return new Stream($reader);
     }
 }

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `AppendStream::isSeekable()` and `MultipartStream::isSeekable()` return `false` when a stream added to a nested
+  `AppendStream` is not seekable, such as a non-seekable multipart part; `rewind()` is then refused before any
+  stream is moved
+
 ## [3.4.0] - 2026-11-24
 
 ### Added
