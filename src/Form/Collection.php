@@ -42,6 +42,12 @@ class Collection extends AbstractTraversableElement
             $prototype = new $prototype();
         }
 
+        if (!$prototype instanceof ElementInterface) {
+            throw new FormException(
+                sprintf('"prototype" option of collection must implement "%s"', ElementInterface::class)
+            );
+        }
+
         $this->prototype = $prototype;
         $this->prototype->setParent($this);
 

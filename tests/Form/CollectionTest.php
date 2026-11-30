@@ -21,7 +21,6 @@ use Berlioz\Form\Type\Text;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
-use TypeError;
 
 class CollectionTest extends TestCase
 {
@@ -50,10 +49,10 @@ class CollectionTest extends TestCase
     {
         yield 'missing' => [[], FormException::class];
         yield 'null' => [['prototype' => null], FormException::class];
-        yield 'unknown class' => [['prototype' => 'UnknownPrototype'], TypeError::class];
-        yield 'unrelated class' => [['prototype' => stdClass::class], TypeError::class];
-        yield 'unrelated object' => [['prototype' => new stdClass()], TypeError::class];
-        yield 'integer' => [['prototype' => 42], TypeError::class];
+        yield 'unknown class' => [['prototype' => 'UnknownPrototype'], FormException::class];
+        yield 'unrelated class' => [['prototype' => stdClass::class], FormException::class];
+        yield 'unrelated object' => [['prototype' => new stdClass()], FormException::class];
+        yield 'integer' => [['prototype' => 42], FormException::class];
     }
 
     #[DataProvider('provideInvalidPrototypeOptions')]
