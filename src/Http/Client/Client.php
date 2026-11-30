@@ -27,6 +27,7 @@ use Berlioz\Http\Client\Exception\HttpException;
 use Berlioz\Http\Client\Exception\RequestException;
 use Berlioz\Http\Message\Request;
 use Berlioz\Http\Message\Response;
+use Berlioz\Http\Message\Stream;
 use Berlioz\Http\Message\Uri;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
@@ -188,6 +189,19 @@ class Client implements ClientInterface, LoggerAwareInterface
 
         // Add default headers to request
         $request = $this->addDefaultHeaders($request, $options->headers);
+
+        // A non-seekable body can be read only once and its size is not known: copy it, so that it is sent with
+        // its real length, and again on a retry or a redirect
+        $body = $request->getBody();
+        if ($body->isReadable() && !$body->isSeekable()) {
+            $copy = new Stream();
+            while (!$body->eof() && '' !== ($chunk = $body->read(8192))) {
+                $copy->write($chunk);
+            }
+            $copy->rewind();
+
+            $request = $request->withBody($copy);
+        }
 
         // Add content length
         if (false === $request->hasHeader('Content-Length')) {

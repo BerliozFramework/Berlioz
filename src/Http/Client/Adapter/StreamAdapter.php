@@ -339,7 +339,10 @@ class StreamAdapter extends AbstractAdapter
         // Write body per packets 8K by 8K
         $stream = $request->getBody();
         if ($stream->isReadable()) {
-            $stream->seek(0);
+            // A non-seekable body is sent from its current position
+            if ($stream->isSeekable()) {
+                $stream->seek(0);
+            }
 
             while (!$stream->eof()) {
                 $result = fwrite($fp, $stream->read(8192));

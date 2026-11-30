@@ -12,6 +12,9 @@
 
 namespace Berlioz\Http\Client\Tests;
 
+use Berlioz\Http\Client\Adapter\AdapterInterface;
+use Berlioz\Http\Client\Adapter\CurlAdapter;
+use Berlioz\Http\Client\Adapter\StreamAdapter;
 use Berlioz\Http\Client\Client;
 use Berlioz\Http\Client\Exception\HttpException;
 use Berlioz\Http\Client\Exception\NetworkException;
@@ -21,9 +24,11 @@ use Berlioz\Http\Client\Options;
 use Berlioz\Http\Client\Tests\Adapter\FakeAdapter;
 use Berlioz\Http\Message\Request;
 use Berlioz\Http\Message\Response;
+use Berlioz\Http\Message\Stream;
 use Berlioz\Http\Message\Stream\MemoryStream;
 use Berlioz\Http\Message\Uri;
 use Exception;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -469,6 +474,94 @@ class ClientTest extends TestCase
             adapter: new FakeAdapter($test),
         );
         $client->get('', options: ['context' => ['ssl_verify_peer' => true]]);
+    }
+
+    public function testSendRequest_nonSeekableBody()
+    {
+        $sent = [];
+        $adapter = new FakeAdapter(function (RequestInterface $request) use (&$sent) {
+            $sent[] = [
+                $request->getBody()->isSeekable(),
+                $request->getHeaderLine('Content-Length'),
+                (string)$request->getBody(),
+            ];
+
+            if (1 === count($sent)) {
+                throw new NetworkException(message: 'Error', request: $request);
+            }
+
+            return new Response();
+        });
+        $client = new Client(adapter: $adapter);
+        $body = new Stream($this->createSocket('payload'));
+
+        $this->assertFalse($body->isSeekable());
+
+        $client->sendRequest(new Request('POST', 'http://localhost/', $body), ['retry' => 2, 'retryTime' => 0]);
+
+        // Body is sent with its real length, and again on the retry
+        $this->assertSame([[true, '7', 'payload'], [true, '7', 'payload']], $sent);
+    }
+
+    public function testSendRequest_nonSeekableBodyOnRedirect()
+    {
+        $sent = [];
+        $adapter = new FakeAdapter(function (RequestInterface $request) use (&$sent) {
+            $sent[] = [
+                (string)$request->getUri(),
+                $request->getHeaderLine('Content-Length'),
+                (string)$request->getBody(),
+            ];
+
+            return 1 === count($sent) ? new Response(null, 307, ['Location' => '/next']) : new Response();
+        });
+        $client = new Client(adapter: $adapter);
+
+        $client->sendRequest(new Request('POST', 'http://localhost/', new Stream($this->createSocket('payload'))));
+
+        $this->assertSame(
+            [['http://localhost/', '7', 'payload'], ['http://localhost/next', '7', 'payload']],
+            $sent,
+        );
+    }
+
+    public static function provideAdapters(): array
+    {
+        return [
+            'curl' => [new CurlAdapter([CURLOPT_TIMEOUT => 2])],
+            'stream' => [new StreamAdapter(timeout: 2)],
+        ];
+    }
+
+    #[DataProvider('provideAdapters')]
+    public function testSendRequest_nonSeekableBodyWithAdapter(AdapterInterface $adapter)
+    {
+        $client = new Client(adapter: $adapter);
+        $response = $client->sendRequest(
+            new Request(
+                'POST',
+                'http://localhost:8080/request.php',
+                new Stream($this->createSocket('field=payload')),
+                ['Content-Type' => 'application/x-www-form-urlencoded'],
+            ),
+        );
+        $contents = (string)$response->getBody();
+
+        $this->assertStringStartsWith('POST', $contents);
+        $this->assertStringContainsString('[Content-Length] => 13', $contents);
+        $this->assertStringEndsWith('payload', $contents);
+    }
+
+    /**
+     * @return resource
+     */
+    private function createSocket(string $contents)
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, $contents);
+        fclose($writer);
+
+        return $reader;
     }
 
     public function testRetry()
