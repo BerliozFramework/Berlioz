@@ -102,6 +102,36 @@ class StreamTest extends TestCase
         $this->assertSame($resource, $detachedResource);
     }
 
+    public function testGetSize()
+    {
+        $stream = new Stream(fopen(__DIR__ . '/test.txt', 'r'));
+
+        $this->assertSame(filesize(__DIR__ . '/test.txt'), $stream->getSize());
+    }
+
+    public function testGetSize_socket()
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'payload');
+        fclose($writer);
+        $stream = new Stream($reader);
+
+        $this->assertNull($stream->getSize());
+        $this->assertSame('payload', $stream->getContents());
+    }
+
+    public function testGetSize_pipe()
+    {
+        $process = proc_open([PHP_BINARY, '-r', 'echo "payload";'], [1 => ['pipe', 'w']], $pipes);
+        $stream = new Stream($pipes[1]);
+
+        $this->assertNull($stream->getSize());
+        $this->assertSame('payload', $stream->read(8192));
+
+        $stream->close();
+        proc_close($process);
+    }
+
     public function testTellSeekRewind()
     {
         $stream = new Stream($resource = fopen(__DIR__ . '/test.txt', 'r+'));

@@ -12,6 +12,7 @@
 
 namespace Berlioz\Http\Message\Tests\Stream;
 
+use Berlioz\Http\Message\Stream;
 use Berlioz\Http\Message\Stream\AppendStream;
 use Berlioz\Http\Message\Stream\MemoryStream;
 use PHPUnit\Framework\TestCase;
@@ -137,6 +138,16 @@ class AppendStreamTest extends TestCase
         $stream = new MemoryStream('Foo');
         $stream->detach();
         $append = new AppendStream([$stream, new MemoryStream('Bar')]);
+
+        $this->assertNull($append->getSize());
+    }
+
+    public function testGetSize_nonSeekable()
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'Bar');
+        fclose($writer);
+        $append = new AppendStream([new MemoryStream('Foo'), new Stream($reader)]);
 
         $this->assertNull($append->getSize());
     }

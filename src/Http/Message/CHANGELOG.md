@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `getSize()` returns `null` instead of `0` for a stream on a socket, a pipe or a character device, whose size is
+  not known; `AppendStream` and `MultipartStream` then return `null` too instead of a size that is too short
+
 ## [3.4.0] - 2026-11-24
 
 ### Added
