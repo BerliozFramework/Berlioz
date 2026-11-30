@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `CurlAdapter::getTimings()` reports the current transfer’s measurements after a cURL error.
+  Unmeasured optional phases are `null`; unavailable send, wait and receive times are `-1`.
+  The exception’s `getCode()` returns the numeric cURL error.
+
 ## [3.4.0] - 2026-11-24
 
 ### Added
