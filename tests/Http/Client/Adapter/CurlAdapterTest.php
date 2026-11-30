@@ -40,32 +40,32 @@ class CurlAdapterTest extends TestCase
         $adapter = new CurlAdapter([CURLOPT_TIMEOUT_MS => 250]);
         if ($afterSuccess) {
             $response = $adapter->sendRequest(new Request('GET', 'http://localhost:8080/request.php'));
-            self::assertSame(200, $response->getStatusCode());
-            self::assertNotNull($adapter->getTimings());
-            self::assertNull($adapter->getTimings()->getSsl());
-            self::assertGreaterThanOrEqual(0, $adapter->getTimings()->getSend());
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertNotNull($adapter->getTimings());
+            $this->assertNull($adapter->getTimings()->getSsl());
+            $this->assertGreaterThanOrEqual(0, $adapter->getTimings()->getSend());
         }
         $before = $adapter->getTimings();
 
         // TCP can connect, but this listener never sends HTTP headers.
         $listener = stream_socket_server('tcp://127.0.0.1:0');
-        self::assertIsResource($listener);
+        $this->assertIsResource($listener);
         try {
             $adapter->sendRequest(new Request('GET', 'http://' . stream_socket_get_name($listener, false)));
-            self::fail('Expected a cURL timeout');
+            $this->fail('Expected a cURL timeout');
         } catch (NetworkException $exception) {
-            self::assertSame(CURLE_OPERATION_TIMEDOUT, $exception->getCode());
+            $this->assertSame(CURLE_OPERATION_TIMEDOUT, $exception->getCode());
         } finally {
             fclose($listener);
         }
 
         $timings = $adapter->getTimings();
-        self::assertNotNull($timings);
-        self::assertNotSame($before, $timings);
-        self::assertGreaterThan(0, $timings->getTotal());
-        self::assertNull($timings->getSsl());
-        self::assertSame(-1.0, $timings->getWait());
-        self::assertSame(-1.0, $timings->getReceive());
+        $this->assertNotNull($timings);
+        $this->assertNotSame($before, $timings);
+        $this->assertGreaterThan(0, $timings->getTotal());
+        $this->assertNull($timings->getSsl());
+        $this->assertSame(-1.0, $timings->getWait());
+        $this->assertSame(-1.0, $timings->getReceive());
     }
 
     public function testOptions()
