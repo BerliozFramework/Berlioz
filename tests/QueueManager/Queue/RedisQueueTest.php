@@ -176,11 +176,13 @@ class RedisQueueTest extends QueueTestCase
         $second = $queue->consume();
         $second->delete();
 
-        sleep(2);
-        $this->assertFalse(self::$redis->get('default:deleted:' . $firstId));
+        $remaining = self::$redis->ttl('default:deleted:' . $firstId);
+        $this->assertGreaterThan(0, $remaining);
+        $this->assertLessThanOrEqual(1, $remaining);
+
         $this->assertSame(json_encode($second), self::$redis->get('default:deleted:' . $secondId));
         $remaining = self::$redis->ttl('default:deleted:' . $secondId);
-        $this->assertGreaterThan(0, $remaining);
+        $this->assertGreaterThan(1, $remaining);
         $this->assertLessThanOrEqual(86400, $remaining);
 
         $this->assertSame(['legacy' => 'old payload'], self::$redis->hGetAll('default:deleted'));

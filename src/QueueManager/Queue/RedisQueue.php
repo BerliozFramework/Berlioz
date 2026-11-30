@@ -307,10 +307,15 @@ readonly class RedisQueue extends AbstractQueue implements QueueInterface, Monit
         $this->removeFromProcessing($job);
 
         $this->redis->set(
-            $this->name . ':deleted:' . $job->getId(),
+            $this->getDeletedJobKey($job->getId()),
             json_encode($job),
             $this->deletedJobsTtl > 0 ? ['ex' => $this->deletedJobsTtl] : [],
         );
+    }
+
+    private function getDeletedJobKey(string $jobId): string
+    {
+        return $this->name . ':deleted:' . $jobId;
     }
 
     private function getDelayedQueueKey(): string
