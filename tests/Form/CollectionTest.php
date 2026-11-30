@@ -10,15 +10,60 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\Form\Tests;
 
 use Berlioz\Form\Collection;
+use Berlioz\Form\Exception\FormException;
 use Berlioz\Form\Tests\Fake\FakeForm;
 use Berlioz\Form\Type\Text;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
+use TypeError;
 
 class CollectionTest extends TestCase
 {
+    public function testPrototypeClassName(): void
+    {
+        $collection = new Collection(['prototype' => Text::class]);
+        $prototype = $collection->getPrototype();
+
+        $this->assertInstanceOf(Text::class, $prototype);
+        $this->assertSame($collection, $prototype->getParent());
+        $this->assertInstanceOf(Text::class, $collection[0]);
+        $this->assertNotSame($prototype, $collection[0]);
+        $this->assertSame($collection, $collection[0]->getParent());
+    }
+
+    public function testPrototypeInstance(): void
+    {
+        $prototype = new Text();
+        $collection = new Collection(['prototype' => $prototype]);
+
+        $this->assertSame($prototype, $collection->getPrototype());
+        $this->assertSame($collection, $prototype->getParent());
+    }
+
+    public static function provideInvalidPrototypeOptions(): iterable
+    {
+        yield 'missing' => [[], FormException::class];
+        yield 'null' => [['prototype' => null], FormException::class];
+        yield 'unknown class' => [['prototype' => 'UnknownPrototype'], TypeError::class];
+        yield 'unrelated class' => [['prototype' => stdClass::class], TypeError::class];
+        yield 'unrelated object' => [['prototype' => new stdClass()], TypeError::class];
+        yield 'integer' => [['prototype' => 42], TypeError::class];
+    }
+
+    #[DataProvider('provideInvalidPrototypeOptions')]
+    public function testInvalidPrototypeOptions(array $options, string $exception): void
+    {
+        $this->expectException($exception);
+
+        new Collection($options);
+    }
+
     public function testSetValueWithMaxElements(): void
     {
         $collection = new Collection(

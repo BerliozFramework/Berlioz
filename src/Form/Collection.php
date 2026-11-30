@@ -37,16 +37,12 @@ class Collection extends AbstractTraversableElement
             throw new FormException('Collections must be define "prototype" option value');
         }
 
-        if (!is_object($this->prototype = $options['prototype'])) {
-            $this->prototype = new $options['prototype'];
+        $prototype = $options['prototype'];
+        if (is_string($prototype) && is_subclass_of($prototype, ElementInterface::class)) {
+            $prototype = new $prototype();
         }
 
-        if (!$this->prototype instanceof ElementInterface) {
-            throw new FormException(
-                sprintf('"prototype" option of collection mus be implement "%s" class', ElementInterface::class)
-            );
-        }
-
+        $this->prototype = $prototype;
         $this->prototype->setParent($this);
 
         // Default options
