@@ -474,6 +474,25 @@ class MultipartStreamTest extends TestCase
         );
     }
 
+    public function testIsSeekable_nonSeekablePart(): void
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'payload');
+        fclose($writer);
+
+        $multipart = new MultipartStream('boundary');
+        $multipart->addElement('foo', 'bar');
+
+        $this->assertTrue($multipart->isSeekable());
+
+        $multipart->addStream('field', new Stream($reader), ['Content-Type' => 'text/plain']);
+
+        $this->assertFalse($multipart->isSeekable());
+
+        $this->expectException(RuntimeException::class);
+        $multipart->rewind();
+    }
+
     public function testAddFile_detectionBase64()
     {
         $multipart = new MultipartStream();
@@ -592,24 +611,5 @@ class MultipartStreamTest extends TestCase
             "--{$multipart->getBoundary()}--" . MultipartStream::EOL,
             $multipart->getContents(),
         );
-    }
-
-    public function testIsSeekable_nonSeekablePart(): void
-    {
-        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
-        fwrite($writer, 'payload');
-        fclose($writer);
-
-        $multipart = new MultipartStream('boundary');
-        $multipart->addElement('foo', 'bar');
-
-        $this->assertTrue($multipart->isSeekable());
-
-        $multipart->addStream('field', new Stream($reader), ['Content-Type' => 'text/plain']);
-
-        $this->assertFalse($multipart->isSeekable());
-
-        $this->expectException(RuntimeException::class);
-        $multipart->rewind();
     }
 }
