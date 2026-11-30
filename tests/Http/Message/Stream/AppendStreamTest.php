@@ -365,6 +365,34 @@ class AppendStreamTest extends TestCase
         $this->assertEquals(6, $append->tell());
     }
 
+    public function testRead_noDataAvailable()
+    {
+        $stream = $this->createMock(StreamInterface::class);
+        $stream->method('isSeekable')->willReturn(false);
+        $stream->method('isReadable')->willReturn(true);
+        $stream->method('eof')->willReturn(false);
+        $stream
+            ->expects($this->once())
+            ->method('read')
+            ->with(10)
+            ->willReturn('');
+        $append = new AppendStream([$stream, new MemoryStream('Foo')]);
+
+        $this->assertEquals('', $append->read(10));
+        $this->assertFalse($append->eof());
+        $this->assertEquals(0, $append->tell());
+    }
+
+    public function testRead_afterSeekBeyondSize()
+    {
+        $append = new AppendStream([new MemoryStream('Foo'), new MemoryStream('Bar')]);
+        $append->seek(10);
+
+        $this->assertTrue($append->eof());
+        $this->assertEquals('', $append->read(1));
+        $this->assertEquals(6, $append->tell());
+    }
+
     public function testRead_failed()
     {
         $this->expectException(RuntimeException::class);
