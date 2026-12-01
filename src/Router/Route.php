@@ -155,7 +155,7 @@ class Route implements RouteInterface
             'attributes' => $this->attributes,
             'options' => $this->options,
             'context' => $this->context,
-            'path_regex' => $this->path_regex,
+            'compiled_path_regex' => $this->path_regex,
             'routes' => $this->routes,
         ];
     }
@@ -175,7 +175,8 @@ class Route implements RouteInterface
         $this->attributes = $data['attributes'];
         $this->options = $data['options'];
         $this->context = $data['context'];
-        $this->path_regex = $data['path_regex'];
+        // Older caches store an unescaped expression under 'path_regex'. Recompile those routes on demand.
+        $this->path_regex = $data['compiled_path_regex'] ?? null;
         $this->routes = $data['routes'];
 
         // Set group parent
@@ -532,33 +533,35 @@ class Route implements RouteInterface
             return;
         }
 
-        // Optional parts
-        $path = $this->getPath();
-        $count = 0;
-        do {
-            $path =
-                (string)preg_replace(
-                    '#\[([^\[\]]+)\]#',
-                    '(?:\\1)?',
-                    $path,
-                    -1,
-                    $count
-                );
-        } while ($count > 0);
+        // The constructor has already reduced inline requirements and typed parameters to {name}.
+        preg_match_all(
+            '/{(?<name>' . static::REGEX_ATTRIBUTE_NAME . ')}|[^{\[\]]+|./s',
+            $this->getPath(),
+            $tokens,
+            PREG_SET_ORDER
+        );
 
-        $this->path_regex =
-            (string)preg_replace_callback(
-                '/{(?<name>' . Route::REGEX_ATTRIBUTE_NAME . ')}/',
-                function ($match) {
-                    if (null === ($attribute = $this->getAttribute($match['name']))) {
-                        return $match[0];
-                    }
+        $parts = [];
+        $openBrackets = [];
+        foreach ($tokens as $token) {
+            $text = $token[0];
+            if (isset($token['name']) && null !== ($attribute = $this->getAttribute($token['name']))) {
+                $parts[] = '(?<' . $attribute->getName() . '>' .
+                    ($attribute->getRegex() ?? static::REGEX_ATTRIBUTE_VALUE) . ')';
+                continue;
+            }
 
-                    return
-                        '(?<' . $attribute->getName() . '>' .
-                        ($attribute->getRegex() ?? static::REGEX_ATTRIBUTE_VALUE) . ')';
-                },
-                $path
-            );
+            if ('[' === $text) {
+                $openBrackets[] = count($parts);
+            } elseif (']' === $text && $openBrackets !== []) {
+                $parts[array_pop($openBrackets)] = '(?:';
+                $parts[] = ')?';
+                continue;
+            }
+
+            $parts[] = preg_quote($text, "\x01");
+        }
+
+        $this->path_regex = implode('', $parts);
     }
 }
