@@ -259,6 +259,7 @@ class MultipartStreamTest extends TestCase
             } catch (InvalidArgumentException) {
             }
 
+            $multipart->rewind();
             $this->assertSame($contents, $multipart->getContents());
             $this->assertSame($size, $multipart->getSize());
         }

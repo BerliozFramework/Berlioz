@@ -10,6 +10,8 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\Http\Message\Tests\Stream;
 
 use Berlioz\Http\Message\Stream;
@@ -30,6 +32,17 @@ class AppendStreamTest extends TestCase
         $append->addStream(new MemoryStream('Foo'), new MemoryStream('Bar'));
 
         $this->assertEquals('FooBar', $append->getContents());
+    }
+
+    public function testGetContentsAfterSeekingPastFirstStream(): void
+    {
+        $append = new AppendStream([new MemoryStream('Foo'), new MemoryStream('Bar')]);
+        $append->seek(4);
+        $this->assertSame('ar', $append->getContents());
+        $this->assertSame(6, $append->tell());
+        $this->assertTrue($append->eof());
+        $this->assertSame('', $append->getContents());
+        $this->assertSame('FooBar', (string)$append);
     }
 
     public function testGetContents()

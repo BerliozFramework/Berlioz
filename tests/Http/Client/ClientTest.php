@@ -304,6 +304,27 @@ class ClientTest extends TestCase
         );
     }
 
+    public function testConstructRequest_stringBodyStartsAtPositionZero(): void
+    {
+        $client = new Client();
+        $body = $client->constructRequest('POST', '/request.php', body: 'a=1')->getBody();
+
+        $this->assertSame(0, $body->tell());
+        $this->assertSame('a=1', $body->getContents());
+    }
+
+    public function testConstructRequest_preservesStreamBodyPosition(): void
+    {
+        $client = new Client();
+        $stream = new MemoryStream('a=1');
+        $stream->seek(2);
+        $body = $client->constructRequest('POST', '/request.php', body: $stream)->getBody();
+
+        $this->assertSame($stream, $body);
+        $this->assertSame(2, $body->tell());
+        $this->assertSame('1', $body->getContents());
+    }
+
     public function testRequest()
     {
         $uri = new Uri('http', 'localhost', 8080, '/request.php');
