@@ -20,6 +20,7 @@ use Berlioz\Http\Client\History\Timings;
 use Berlioz\Http\Client\Session;
 use Berlioz\Http\Message\Request;
 use Berlioz\Http\Message\Response;
+use Berlioz\Http\Message\Stream;
 use DateTimeImmutable;
 use ElGigi\HarParser\Parser;
 use Exception;
@@ -129,6 +130,76 @@ class HarFactoryTest extends TestCase
         $this->assertSame(.5, $timings->getDns());
         $this->assertNull($timings->getConnect());
         $this->assertNull($timings->getSsl());
+    }
+
+    public function testCreateHarFromSession_unknownBodySize()
+    {
+        $session = new Session();
+        $session->getHistory()->add(
+            new CookiesManager(),
+            new Request('POST', 'https://getberlioz.com', $this->createStreamWithoutSize('request')),
+            new Response($this->createStreamWithoutSize('response')),
+        );
+
+        $har = json_decode(json_encode(HarFactory::createHarFromSession($session)), true);
+        $entry = $har['log']['entries'][0];
+
+        $this->assertSame(7, $entry['request']['bodySize']);
+        $this->assertSame('request', $entry['request']['postData']['text']);
+        $this->assertSame(8, $entry['response']['bodySize']);
+        $this->assertSame(8, $entry['response']['content']['size']);
+        $this->assertSame(base64_encode('response'), $entry['response']['content']['text']);
+    }
+
+    public function testCreateHarFromSession_unknownBodySizeNonSeekable()
+    {
+        $session = new Session();
+        $session->getHistory()->add(
+            new CookiesManager(),
+            new Request(
+                'POST',
+                'https://getberlioz.com',
+                $requestBody = $this->createStreamWithoutSize('request', seekable: false),
+            ),
+            new Response($responseBody = $this->createStreamWithoutSize('response', seekable: false)),
+        );
+
+        $har = json_decode(json_encode(HarFactory::createHarFromSession($session)), true);
+        $entry = $har['log']['entries'][0];
+
+        $this->assertSame(-1, $entry['request']['bodySize']);
+        $this->assertArrayNotHasKey('postData', $entry['request']);
+        $this->assertSame(-1, $entry['response']['bodySize']);
+        $this->assertSame(0, $entry['response']['content']['size']);
+        $this->assertArrayNotHasKey('text', $entry['response']['content']);
+
+        // Bodies that cannot be read again are not consumed
+        $this->assertSame(0, $requestBody->tell());
+        $this->assertSame(0, $responseBody->tell());
+    }
+
+    private function createStreamWithoutSize(string $contents, bool $seekable = true): Stream
+    {
+        $stream = new class ($seekable) extends Stream {
+            public function __construct(private readonly bool $seekable)
+            {
+                parent::__construct();
+            }
+
+            public function getSize(): ?int
+            {
+                return null;
+            }
+
+            public function isSeekable(): bool
+            {
+                return $this->seekable;
+            }
+        };
+        $stream->write($contents);
+        $stream->rewind();
+
+        return $stream;
     }
 
     #[Depends('testCreateHarFromSession')]
