@@ -652,6 +652,27 @@ class MultipartStreamTest extends TestCase
         );
     }
 
+    public function testRead_nonSeekable(): void
+    {
+        $multipart = new MultipartStream('boundary');
+        $multipart->addStream('field', $this->createNonSeekableStream('payload'));
+
+        $contents = '';
+        while (!$multipart->eof()) {
+            $contents .= $multipart->read(8192);
+        }
+
+        $this->assertSame(
+            '--boundary' . MultipartStream::EOL .
+            'content-disposition: form-data; name="field"' . MultipartStream::EOL .
+            'content-type: application/octet-stream' . MultipartStream::EOL .
+            MultipartStream::EOL .
+            'payload' . MultipartStream::EOL .
+            '--boundary--' . MultipartStream::EOL,
+            $contents,
+        );
+    }
+
     private function createNonSeekableStream(string $contents): Stream
     {
         [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
