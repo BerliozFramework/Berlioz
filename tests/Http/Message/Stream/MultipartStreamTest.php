@@ -613,4 +613,72 @@ class MultipartStreamTest extends TestCase
             $multipart->getContents(),
         );
     }
+
+    public function testAddStream_nonSeekable(): void
+    {
+        $multipart = new MultipartStream('boundary');
+        $multipart->addStream('field', $stream = $this->createNonSeekableStream('payload'));
+
+        $this->assertFalse($stream->isSeekable());
+        $this->assertSame(
+            '--boundary' . MultipartStream::EOL .
+            'content-disposition: form-data; name="field"' . MultipartStream::EOL .
+            'content-type: application/octet-stream' . MultipartStream::EOL .
+            MultipartStream::EOL .
+            'payload' . MultipartStream::EOL .
+            '--boundary--' . MultipartStream::EOL,
+            $multipart->getContents(),
+        );
+    }
+
+    public function testAddStream_nonSeekableWithHeaders(): void
+    {
+        $multipart = new MultipartStream('boundary');
+        $multipart->addStream(
+            'field',
+            $this->createNonSeekableStream('payload'),
+            ['Content-Type' => 'text/plain', 'Content-Length' => 7],
+        );
+
+        $this->assertSame(
+            '--boundary' . MultipartStream::EOL .
+            'content-type: text/plain' . MultipartStream::EOL .
+            'content-length: 7' . MultipartStream::EOL .
+            'content-disposition: form-data; name="field"' . MultipartStream::EOL .
+            MultipartStream::EOL .
+            'payload' . MultipartStream::EOL .
+            '--boundary--' . MultipartStream::EOL,
+            $multipart->getContents(),
+        );
+    }
+
+    public function testRead_nonSeekable(): void
+    {
+        $multipart = new MultipartStream('boundary');
+        $multipart->addStream('field', $this->createNonSeekableStream('payload'));
+
+        $contents = '';
+        while (!$multipart->eof()) {
+            $contents .= $multipart->read(8192);
+        }
+
+        $this->assertSame(
+            '--boundary' . MultipartStream::EOL .
+            'content-disposition: form-data; name="field"' . MultipartStream::EOL .
+            'content-type: application/octet-stream' . MultipartStream::EOL .
+            MultipartStream::EOL .
+            'payload' . MultipartStream::EOL .
+            '--boundary--' . MultipartStream::EOL,
+            $contents,
+        );
+    }
+
+    private function createNonSeekableStream(string $contents): Stream
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, $contents);
+        fclose($writer);
+
+        return new Stream($reader);
+    }
 }
