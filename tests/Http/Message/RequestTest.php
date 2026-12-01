@@ -20,6 +20,14 @@ use PHPUnit\Framework\TestCase;
 
 class RequestTest extends TestCase
 {
+    public function testStringBodyIsReadyToRead(): void
+    {
+        $request = new Request('POST', 'https://example.test/', 'a=1');
+
+        $this->assertSame(0, $request->getBody()->tell());
+        $this->assertSame('a=1', $request->getBody()->getContents());
+    }
+
     public static function requestDataProvider()
     {
         return [// Default values

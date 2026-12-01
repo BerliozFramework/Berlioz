@@ -19,6 +19,14 @@ use PHPUnit\Framework\TestCase;
 
 class ResponseTest extends TestCase
 {
+    public function testStringBodyIsReadyToRead(): void
+    {
+        $response = new Response('FOO');
+
+        $this->assertSame(0, $response->getBody()->tell());
+        $this->assertSame('FOO', $response->getBody()->getContents());
+    }
+
     public function testConstructAndGetters()
     {
         $body = new Stream();

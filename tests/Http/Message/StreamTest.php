@@ -10,8 +10,11 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\Http\Message\Tests;
 
+use Berlioz\Http\Message\HttpFactory;
 use Berlioz\Http\Message\Stream;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -66,6 +69,41 @@ class StreamTest extends TestCase
 
         $this->assertEquals(file_get_contents($file), (string)$stream);
         $this->assertEquals(file_get_contents($file), $stream->getContents());
+    }
+
+    public function testGetContentsConsumesOnlyRemainingBytes(): void
+    {
+        $stream = (new HttpFactory())->createStream('abcdef');
+        $this->assertSame('ab', $stream->read(2));
+        $this->assertSame('abcdef', (string)$stream);
+        $this->assertSame('cdef', $stream->getContents());
+        $this->assertSame(6, $stream->tell());
+        $this->assertSame('', $stream->getContents());
+        $this->assertSame('abcdef', (string)$stream);
+    }
+
+    public function testGetContentsAfterWrite(): void
+    {
+        $stream = new Stream();
+        $stream->write('x');
+
+        $this->assertSame('', $stream->getContents());
+        $this->assertSame('x', (string)$stream);
+        $stream->rewind();
+        $this->assertSame('x', $stream->getContents());
+    }
+
+    public function testOneWayStreamConsumesOnlyAvailableBytes(): void
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'abcdef');
+        fclose($writer);
+        $stream = new Stream($reader);
+
+        $this->assertFalse($stream->isSeekable());
+        $this->assertSame('ab', $stream->read(2));
+        $this->assertSame('cdef', (string)$stream);
+        $this->assertSame('', $stream->getContents());
     }
 
     public function testIsWritable()

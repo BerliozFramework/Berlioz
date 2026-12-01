@@ -27,6 +27,22 @@ class StreamFactoryTraitTest extends TestCase
         $this->assertEquals('Test', $stream->getContents());
     }
 
+    public function testCreateStream_writeOverwritesUnlessSeekingToEnd(): void
+    {
+        $factory = new class {
+            use StreamFactoryTrait;
+        };
+
+        $stream = $factory->createStream('abc');
+        $stream->write('de');
+        $this->assertSame('dec', (string)$stream);
+
+        $stream = $factory->createStream('abc');
+        $stream->seek(0, SEEK_END);
+        $stream->write('de');
+        $this->assertSame('abcde', (string)$stream);
+    }
+
     public function testCreateStreamFromResource()
     {
         $factory = new class {

@@ -10,9 +10,12 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\QueueManager\Tests\Queue;
 
 use Aws\CloudWatch\CloudWatchClient;
+use Aws\MockHandler;
 use Aws\Result;
 use Aws\Sqs\SqsClient;
 use Berlioz\QueueManager\Exception\JobException;
@@ -45,38 +48,28 @@ class AwsSqsQueueTest extends TestCase
 
     public function testSize(): void
     {
-        $this->sqsClientMock
-            ->method('__call')
-            ->with(
-                'getQueueAttributes',
-                [
-                    [
-                        'QueueUrl' => 'https://sqs.us-east-1.amazonaws.com/123456789012/testQueue',
-                        'AttributeNames' => ['ApproximateNumberOfMessagesVisible'],
-                    ]
-                ]
-            )
-            ->willReturn(new Result(['Attributes' => ['ApproximateNumberOfMessagesVisible' => '5']]));
+        $handler = new MockHandler([new Result(['Attributes' => ['ApproximateNumberOfMessages' => '5']])]);
+        $client = new SqsClient([
+            'version' => '2012-11-05',
+            'region' => 'us-east-1',
+            'credentials' => false,
+            'handler' => $handler,
+        ]);
+        $queueUrl = 'https://sqs.us-east-1.amazonaws.com/123456789012/testQueue';
+        $queue = new AwsSqsQueue($client, $queueUrl);
 
-        $this->assertSame(5, $this->queue->size());
+        $size = $queue->size();
+
+        $command = $handler->getLastCommand();
+        $this->assertSame('GetQueueAttributes', $command->getName());
+        $this->assertSame($queueUrl, $command['QueueUrl']);
+        $this->assertSame(['ApproximateNumberOfMessages'], $command['AttributeNames']);
+        $this->assertSame(5, $size);
     }
 
     public function testMonitorableWithoutCloudWatchClient(): void
     {
         $this->assertInstanceOf(MonitorableQueueInterface::class, $this->queue);
-
-        $this->sqsClientMock
-            ->method('__call')
-            ->with(
-                'getQueueAttributes',
-                [
-                    [
-                        'QueueUrl' => 'https://sqs.us-east-1.amazonaws.com/123456789012/testQueue',
-                        'AttributeNames' => ['ApproximateNumberOfMessagesVisible'],
-                    ]
-                ]
-            )
-            ->willReturn(new Result(['Attributes' => ['ApproximateNumberOfMessagesVisible' => '3']]));
 
         $this->assertNull($this->queue->waitTime());
     }
@@ -91,19 +84,6 @@ class AwsSqsQueueTest extends TestCase
             'testQueue',
             cloudWatchClient: $cloudWatchClientMock,
         );
-
-        $sqsClientMock
-            ->method('__call')
-            ->with(
-                'getQueueAttributes',
-                [
-                    [
-                        'QueueUrl' => 'https://sqs.us-east-1.amazonaws.com/123456789012/testQueue',
-                        'AttributeNames' => ['ApproximateNumberOfMessagesVisible'],
-                    ]
-                ]
-            )
-            ->willReturn(new Result(['Attributes' => ['ApproximateNumberOfMessagesVisible' => '7']]));
 
         $cloudWatchClientMock
             ->method('__call')

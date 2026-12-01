@@ -30,11 +30,13 @@ class PhpInputStreamTest extends TestCase
         $this->assertEquals(file_get_contents(__DIR__ . '/phpinput.txt'), $stream->getContents());
 
         rewind($stream->getFakeStream());
+        $stream->rewind();
         $this->assertEquals(fread($stream->getFakeStream(), 1024), $stream->getContents());
 
         // Test new instance
         $stream2 = new FakePhpInputStream();
         $this->assertGreaterThan(0, $stream->getSize());
+        $stream->rewind();
         $this->assertEquals($stream->getContents(), $stream2->getContents());
     }
 }
