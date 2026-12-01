@@ -16,6 +16,7 @@ use Berlioz\Http\Message\Stream;
 use Berlioz\Http\Message\Stream\AppendStream;
 use Berlioz\Http\Message\Stream\MemoryStream;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 
 class AppendStreamTest extends TestCase
@@ -346,6 +347,91 @@ class AppendStreamTest extends TestCase
         $this->assertEquals('Baz', $append->read(3));
         $this->assertEquals('Qux', $append->read(3));
         $this->assertEquals('', $append->read(3));
+    }
+
+    public function testRead_nonSeekableStream()
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'Bar');
+        fclose($writer);
+        $append = new AppendStream([new MemoryStream('Foo'), new Stream($reader)]);
+
+        $this->assertFalse($append->isSeekable());
+        $this->assertEquals('FooBar', $append->read(10));
+        $this->assertEquals(6, $append->tell());
+        $this->assertTrue($append->eof());
+        $this->assertEquals('', $append->read(1));
+    }
+
+    public function testRead_emptyStreams()
+    {
+        $append = new AppendStream([
+            new MemoryStream(''),
+            new MemoryStream('Foo'),
+            new MemoryStream(''),
+            new MemoryStream('Bar'),
+            new MemoryStream(''),
+        ]);
+
+        $this->assertEquals('FooB', $append->read(4));
+        $this->assertFalse($append->eof());
+        $this->assertEquals('ar', $append->read(4));
+        $this->assertEquals(6, $append->tell());
+        $this->assertTrue($append->eof());
+    }
+
+    public function testRead_noStream()
+    {
+        $append = new AppendStream();
+
+        $this->assertTrue($append->eof());
+        $this->assertEquals('', $append->read(1));
+        $this->assertEquals(0, $append->tell());
+    }
+
+    public function testRead_byChunk()
+    {
+        $stream = $this->createMock(StreamInterface::class);
+        $stream->method('isSeekable')->willReturn(false);
+        $stream->method('isReadable')->willReturn(true);
+        $stream->method('eof')->willReturn(true);
+        $stream
+            ->expects($this->once())
+            ->method('read')
+            ->with(8192)
+            ->willReturn('FooBar');
+        $append = new AppendStream([$stream]);
+
+        $this->assertEquals('FooBar', $append->read(8192));
+        $this->assertEquals(6, $append->tell());
+    }
+
+    public function testRead_noDataAvailable()
+    {
+        $stream = $this->createMock(StreamInterface::class);
+        $stream->method('isSeekable')->willReturn(false);
+        $stream->method('isReadable')->willReturn(true);
+        $stream->method('eof')->willReturn(false);
+        $stream
+            ->expects($this->once())
+            ->method('read')
+            ->with(10)
+            ->willReturn('');
+        $append = new AppendStream([$stream, new MemoryStream('Foo')]);
+
+        $this->assertEquals('', $append->read(10));
+        $this->assertFalse($append->eof());
+        $this->assertEquals(0, $append->tell());
+    }
+
+    public function testRead_afterSeekBeyondSize()
+    {
+        $append = new AppendStream([new MemoryStream('Foo'), new MemoryStream('Bar')]);
+        $append->seek(10);
+
+        $this->assertTrue($append->eof());
+        $this->assertEquals('', $append->read(1));
+        $this->assertEquals(6, $append->tell());
     }
 
     public function testRead_failed()

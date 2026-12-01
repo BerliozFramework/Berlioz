@@ -60,8 +60,7 @@ class ClientRedirectMatrixTest extends TestCase
             'IPv6 origin' => ['https://[::1]/start', '//[::1]:443/next', 'https://[::1]/next', true],
         ];
 
-        // Includes 201, which the client already follows when Location is present.
-        foreach ([201, 301, 302, 303, 307, 308] as $status) {
+        foreach ([301, 302, 303, 307, 308] as $status) {
             foreach ($cases as $name => $case) {
                 yield $status . '-' . $name => [$status, ...$case];
             }
@@ -91,6 +90,22 @@ class ClientRedirectMatrixTest extends TestCase
         self::assertSame($sameOrigin ? 'Bearer secret' : '', $requests[1]->getHeaderLine('Authorization'));
         self::assertSame('', $requests[1]->getUri()->getUserInfo());
         self::assertSame('', $requests[1]->getUri()->getFragment());
+    }
+
+    public function testPostReturnsCreatedResponseWithoutFollowingLocation(): void
+    {
+        $requests = [];
+        $created = new Response('{"id":42}', 201, ['Location' => '/items/42']);
+        $client = new Client(adapter: $this->createAdapter([$created, new Response()], $requests));
+
+        $response = $client->sendRequest(new Request('POST', 'https://api.example.test/items'));
+
+        self::assertCount(1, $requests);
+        self::assertSame('POST', $requests[0]->getMethod());
+        self::assertSame($created, $response);
+        self::assertSame(201, $response->getStatusCode());
+        self::assertSame('/items/42', $response->getHeaderLine('Location'));
+        self::assertSame('{"id":42}', (string)$response->getBody());
     }
 
     public static function provideUnfollowedResponses(): iterable
