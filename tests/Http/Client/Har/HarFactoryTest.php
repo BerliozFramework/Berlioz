@@ -74,6 +74,34 @@ class HarFactoryTest extends TestCase
         return $session;
     }
 
+    public function testCreateHarFromSession_unavailableTimings()
+    {
+        $session = new Session();
+        $session->getHistory()->add(
+            new CookiesManager(),
+            new Request('GET', 'https://getberlioz.com'),
+            timings: new Timings(
+                dateTime: new DateTimeImmutable('2021-07-22T22:30:00.000+02:00'),
+                send: -1,
+                wait: -1,
+                receive: -1,
+                total: 250,
+                blocked: -1,
+                dns: .5,
+            ),
+        );
+
+        $timings = HarFactory::createHarFromSession($session)->getEntry(0)->getTimings();
+
+        $this->assertSame(0.0, $timings->getSend());
+        $this->assertSame(0.0, $timings->getWait());
+        $this->assertSame(0.0, $timings->getReceive());
+        $this->assertSame(-1.0, $timings->getBlocked());
+        $this->assertSame(.5, $timings->getDns());
+        $this->assertNull($timings->getConnect());
+        $this->assertNull($timings->getSsl());
+    }
+
     #[Depends('testCreateHarFromSession')]
     public function testCreateSession(Session $session)
     {
