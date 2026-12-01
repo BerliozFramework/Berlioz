@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `CurlAdapter::getTimings()` reports the current transfer’s measurements after a cURL error.
+  Unmeasured optional phases are `null`; unavailable send, wait and receive times are `-1`.
+  The exception’s `getCode()` returns the numeric cURL error.
+- `CurlAdapter` timings of plain HTTP requests: `ssl` is `null` instead of a negative value, and `send` no longer
+  includes the DNS and connect phases.
+- HAR exports keep the `send`, `wait` and `receive` timings non-negative, as required by HAR 1.2: an unavailable
+  timing (`-1`) is exported as `0`.
+- The client no longer follows `Location` on `201 Created`. It returns the original response.
+  To retrieve the created resource, request its `Location` explicitly.
+- `sendRequest()` now honors the client's `retry` and `retryTime` settings unless the request overrides them,
+  preventing a failed request from being sent again when retries are disabled.
 - `StreamAdapter` now reports connection, send, wait, receive and total durations in milliseconds for successful requests.
 
 ## [3.4.0] - 2026-11-24

@@ -10,12 +10,15 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\Http\Client\Tests\Adapter;
 
 use Berlioz\Http\Client\Adapter\CurlAdapter;
+use Berlioz\Http\Client\Exception\NetworkException;
 use Berlioz\Http\Client\Exception\RequestException;
 use Berlioz\Http\Client\HttpContext;
-use Berlioz\Http\Client\Tests\ProxyEnvironmentTrait;
+use Berlioz\Http\Client\Tests\PhpServerTrait;
 use Berlioz\Http\Message\Request;
 use Berlioz\Http\Message\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -24,7 +27,46 @@ use Psr\Http\Message\RequestInterface;
 
 class CurlAdapterTest extends TestCase
 {
-    use ProxyEnvironmentTrait;
+    use PhpServerTrait;
+
+    public static function provideTimeoutScenarios(): array
+    {
+        return ['fresh adapter' => [false], 'after success' => [true]];
+    }
+
+    #[DataProvider('provideTimeoutScenarios')]
+    public function testTimeoutTimings(bool $afterSuccess): void
+    {
+        $adapter = new CurlAdapter([CURLOPT_TIMEOUT_MS => 250]);
+        if ($afterSuccess) {
+            $response = $adapter->sendRequest(new Request('GET', 'http://localhost:8080/request.php'));
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertNotNull($adapter->getTimings());
+            $this->assertNull($adapter->getTimings()->getSsl());
+            $this->assertGreaterThanOrEqual(0, $adapter->getTimings()->getSend());
+        }
+        $before = $adapter->getTimings();
+
+        // TCP can connect, but this listener never sends HTTP headers.
+        $listener = stream_socket_server('tcp://127.0.0.1:0');
+        $this->assertIsResource($listener);
+        try {
+            $adapter->sendRequest(new Request('GET', 'http://' . stream_socket_get_name($listener, false)));
+            $this->fail('Expected a cURL timeout');
+        } catch (NetworkException $exception) {
+            $this->assertSame(CURLE_OPERATION_TIMEDOUT, $exception->getCode());
+        } finally {
+            fclose($listener);
+        }
+
+        $timings = $adapter->getTimings();
+        $this->assertNotNull($timings);
+        $this->assertNotSame($before, $timings);
+        $this->assertGreaterThan(0, $timings->getTotal());
+        $this->assertNull($timings->getSsl());
+        $this->assertSame(-1.0, $timings->getWait());
+        $this->assertSame(-1.0, $timings->getReceive());
+    }
 
     public function testOptions()
     {

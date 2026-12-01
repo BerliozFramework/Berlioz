@@ -14,11 +14,13 @@ declare(strict_types=1);
 
 namespace Berlioz\Http\Message\Tests\Stream;
 
+use Berlioz\Http\Message\Stream;
 use Berlioz\Http\Message\Stream\MemoryStream;
 use Berlioz\Http\Message\Stream\MultipartStream;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use stdClass;
 use Stringable;
 
@@ -470,6 +472,25 @@ class MultipartStreamTest extends TestCase
             "--{$multipart->getBoundary()}--" . MultipartStream::EOL,
             $multipart->getContents(),
         );
+    }
+
+    public function testIsSeekable_nonSeekablePart(): void
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'payload');
+        fclose($writer);
+
+        $multipart = new MultipartStream('boundary');
+        $multipart->addElement('foo', 'bar');
+
+        $this->assertTrue($multipart->isSeekable());
+
+        $multipart->addStream('field', new Stream($reader), ['Content-Type' => 'text/plain']);
+
+        $this->assertFalse($multipart->isSeekable());
+
+        $this->expectException(RuntimeException::class);
+        $multipart->rewind();
     }
 
     public function testAddFile_detectionBase64()
