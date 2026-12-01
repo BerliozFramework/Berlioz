@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `DbQueue` now stores explicit availability dates in the queue's timezone, preserving delays across timezones.
 - `AwsSqsQueue::size()` now reads the SQS `ApproximateNumberOfMessages` attribute to count available messages.
+- Each deleted `RedisQueue` job now expires independently after `deletedJobsTtl` seconds; zero or a negative TTL keeps it indefinitely.
+  Readers of deleted metadata should use `GET <queue>:deleted:<jobId>` for new deletions and fall back to `HGET <queue>:deleted <jobId>` for older ones. The existing hash keeps its original expiry.
 
 ## [3.4.0] - 2026-11-24
 
