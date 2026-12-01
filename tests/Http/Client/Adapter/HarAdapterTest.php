@@ -14,13 +14,29 @@ namespace Berlioz\Http\Client\Tests\Adapter;
 
 use Berlioz\Http\Client\Adapter\HarAdapter;
 use Berlioz\Http\Client\Exception\HttpClientException;
+use Berlioz\Http\Client\Har\HarFactory;
+use Berlioz\Http\Client\Session;
 use Berlioz\Http\Message\Request;
+use Berlioz\Http\Message\Response;
 use ElGigi\HarParser\Parser;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 
 class HarAdapterTest extends TestCase
 {
+    public function testReplayFromSessionStartsAtBeginningOfBody(): void
+    {
+        $session = new Session();
+        $request = new Request('GET', 'https://example.test/');
+        $session->getHistory()->add($session->getCookies(), $request, new Response('hello'));
+
+        $adapter = new HarAdapter(HarFactory::createHarFromSession($session));
+        $body = $adapter->sendRequest($request)->getBody();
+
+        $this->assertSame(0, $body->tell());
+        $this->assertSame('hello', $body->getContents());
+    }
+
     public function testConstructWithString()
     {
         $adapter = new HarAdapter(
