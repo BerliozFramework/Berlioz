@@ -270,7 +270,7 @@ class MultipartStream implements StreamInterface
                     null !== $filename => $finfo->file($filename),
                     // Reading a non-seekable stream to detect its type would consume it
                     !$stream->isSeekable() => 'application/octet-stream',
-                    default => $finfo->buffer($stream->getContents()),
+                    default => $finfo->buffer((string)$stream),
                 };
             } catch (Throwable) {
                 $contentType = 'application/octet-stream';

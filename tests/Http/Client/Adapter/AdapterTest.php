@@ -54,6 +54,8 @@ class AdapterTest extends TestCase
             );
 
             $this->assertEquals(200, $response->getStatusCode());
+            $this->assertSame(0, $response->getBody()->tell());
+            $this->assertStringStartsWith('GET', $response->getBody()->getContents());
 
             if (null !== $encoding) {
                 $this->assertEquals([$encoding], $response->getHeader('Content-Encoding'));
@@ -67,6 +69,23 @@ class AdapterTest extends TestCase
             $bodyExploded = preg_split('/\r?\n/', (string)$response->getBody());
             $this->assertEquals('GET', $bodyExploded[0]);
         }
+    }
+
+    #[DataProvider('adapterProvider')]
+    public function testSendRequest_keepsRequestBodyPosition(AdapterInterface $adapter)
+    {
+        $request = new Request(
+            'POST',
+            'http://localhost:8080/request.php',
+            'field=payload',
+            ['Content-Type' => 'application/x-www-form-urlencoded', 'Content-Length' => '13'],
+        );
+
+        $response = $adapter->sendRequest($request);
+
+        $this->assertStringEndsWith('payload', (string)$response->getBody());
+        $this->assertSame(0, $request->getBody()->tell());
+        $this->assertSame('field=payload', $request->getBody()->getContents());
     }
 
     #[DataProvider('adapterProvider')]

@@ -48,30 +48,29 @@ class StreamAdapter extends AbstractAdapter
     public function sendRequest(RequestInterface $request, ?HttpContext $context = null): ResponseInterface
     {
         $dateTime = new DateTimeImmutable();
-        $initTime = microtime(true);
+        $startedAt = hrtime(true);
 
         $proxy = Proxy::resolve($context, $request);
         $fp = $this->createSocketClient($request, $context);
 
         try {
-            $connectTime = microtime(true) - $initTime;
+            $connectedAt = hrtime(true);
 
             // Write request (absolute-form through a proxy, except inside a tunnel)
             $this->writeRequest($fp, $request, 'https' !== $request->getUri()->getScheme() ? $proxy : null);
 
-            $requestTime = microtime(true) - $connectTime;
+            $sentAt = hrtime(true);
 
-            $response = $this->readResponse($fp, $request->getMethod(), $headersTime, $request);
-
-            $waitTime = $headersTime - $requestTime;
-            $totalTime = $initTime - microtime(true);
+            $response = $this->readResponse($fp, $request->getMethod(), $headersReadAt, $request);
+            $finishedAt = hrtime(true);
 
             $this->timings = new Timings(
                 dateTime: $dateTime,
-                send: $requestTime / 1000,
-                wait: $waitTime / 1000,
-                receive: ($totalTime - ($headersTime + $waitTime)) / 1000,
-                total: $totalTime / 1000
+                connect: ($connectedAt - $startedAt) / 1_000_000,
+                send: ($sentAt - $connectedAt) / 1_000_000,
+                wait: ($headersReadAt - $sentAt) / 1_000_000,
+                receive: ($finishedAt - $headersReadAt) / 1_000_000,
+                total: ($finishedAt - $startedAt) / 1_000_000,
             );
 
             return $response;
@@ -339,6 +338,7 @@ class StreamAdapter extends AbstractAdapter
         // Write body per packets 8K by 8K
         $stream = $request->getBody();
         if ($stream->isReadable()) {
+            $position = $stream->tell();
             $stream->seek(0);
 
             while (!$stream->eof()) {
@@ -348,6 +348,9 @@ class StreamAdapter extends AbstractAdapter
                     throw new NetworkException('Unable to write request body', $request);
                 }
             }
+
+            // Leave the body where it was, as CurlAdapter does
+            $stream->seek($position);
         }
     }
 
@@ -356,7 +359,7 @@ class StreamAdapter extends AbstractAdapter
      *
      * @param $fp
      * @param string $method
-     * @param float|null $headersTime
+     * @param int|float|null $headersReadAt
      * @param RequestInterface $request
      *
      * @return ResponseInterface
@@ -365,7 +368,7 @@ class StreamAdapter extends AbstractAdapter
     private function readResponse(
         $fp,
         string $method,
-        ?float &$headersTime,
+        int|float|null &$headersReadAt,
         RequestInterface $request
     ): ResponseInterface {
         // Headers
@@ -377,7 +380,7 @@ class StreamAdapter extends AbstractAdapter
             $reasonPhrase
         );
 
-        $headersTime = microtime(true);
+        $headersReadAt = hrtime(true);
 
         $response = new Response(
             statusCode: $statusCode ?? 0,
