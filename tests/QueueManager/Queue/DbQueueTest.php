@@ -10,6 +10,8 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\QueueManager\Tests\Queue;
 
 use Berlioz\QueueManager\Job\JobDescriptor;
@@ -18,6 +20,9 @@ use Berlioz\QueueManager\Queue\MonitorableQueueInterface;
 use Berlioz\QueueManager\Queue\QueueInterface;
 use Berlioz\QueueManager\RateLimiter\NullRateLimiter;
 use Berlioz\QueueManager\RateLimiter\RateLimiterInterface;
+use DateTime;
+use DateTimeImmutable;
+use DateTimeZone;
 use Hector\Connection\Connection;
 use Hector\Connection\Driver\DriverInfo;
 use PHPUnit\Framework\Attributes\RequiresMethod;
@@ -53,6 +58,32 @@ class DbQueueTest extends QueueTestCase
         $this->assertNotNull($queue->waitTime());
         $this->assertGreaterThanOrEqual(1, $queue->waitTime());
         $this->assertSame(1, $queue->delayed());
+    }
+
+    public function testPushStoresTheSameInstantAcrossTimezones(): void
+    {
+        $connection = new Connection('sqlite::memory:');
+        $connection->execute(file_get_contents(__DIR__ . '/schema-jobs-sqlite.sql'));
+        $queue = new DbQueue($connection);
+        $originalTimezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Paris');
+
+        try {
+            $availableAt = new DateTimeImmutable('tomorrow noon');
+            foreach (['Europe/Paris', 'UTC', 'Asia/Tokyo'] as $timezone) {
+                $delay = DateTime::createFromImmutable($availableAt)->setTimezone(new DateTimeZone($timezone));
+                $id = $queue->push(new JobDescriptor('test', []), $delay);
+                $row = $connection->fetchOne('SELECT availability_time FROM queue_jobs WHERE job_id = ?', [$id]);
+
+                $this->assertSame($availableAt->format('Y-m-d H:i:s'), $row['availability_time']);
+                $this->assertSame($timezone, $delay->getTimezone()->getName());
+            }
+
+            $this->assertSame(0, $queue->size());
+            $this->assertSame(3, $queue->delayed());
+        } finally {
+            date_default_timezone_set($originalTimezone);
+        }
     }
 
     public function testWaitTimeUsesAvailabilityTime(): void

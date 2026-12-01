@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `AppendStream::read()` no longer loses the last byte of a non-seekable stream, reads by chunks instead of byte by
+  byte, returns an empty string when there is no stream to read (`eof()` is then `true`), and no longer loops
+  forever on a stream that has no data available yet
+- `AppendStream::isSeekable()` and `MultipartStream::isSeekable()` return `false` when a stream added to a nested
+  `AppendStream` is not seekable, such as a non-seekable multipart part; `rewind()` is then refused before any
+  stream is moved
+- `getContents()` now reads from the current cursor to EOF as specified by PSR-7. On an empty stream,
+  `$stream->write('x'); $stream->getContents();` now returns `''` instead of `'x'`. To read an entire seekable
+  stream, use `(string) $stream` or call `$stream->rewind()` before `$stream->getContents()`.
+  Streams created from strings or copies start at position zero, so an immediate `write()` now overwrites from the
+  beginning. To append, call `$stream->seek(0, SEEK_END)` before writing.
+- `MultipartStream` no longer consumes a non-seekable part to detect its content type: the part is sent with its
+  contents and `application/octet-stream`, without a `content-length` header, unless these headers are given
 - `getSize()` returns `null` instead of `0` for a stream on a socket, a pipe or a character device, whose size is
   not known; `AppendStream` and `MultipartStream` then return `null` too instead of a size that is too short
 
