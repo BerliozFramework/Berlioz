@@ -36,6 +36,7 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UriInterface;
 use Psr\Log\LoggerAwareInterface;
+use RuntimeException;
 
 /**
  * Class Client.
@@ -174,6 +175,7 @@ class Client implements ClientInterface, LoggerAwareInterface
      * @param Options $options
      *
      * @return RequestInterface
+     * @throws RequestException If a non-seekable body cannot be read completely
      */
     protected function prepareRequest(
         RequestInterface $request,
@@ -195,8 +197,17 @@ class Client implements ClientInterface, LoggerAwareInterface
         $body = $request->getBody();
         if ($body->isReadable() && !$body->isSeekable()) {
             $copy = new Stream();
-            while (!$body->eof() && '' !== ($chunk = $body->read(8192))) {
-                $copy->write($chunk);
+            try {
+                while (!$body->eof() && '' !== ($chunk = $body->read(8192))) {
+                    $copy->write($chunk);
+                }
+            } catch (RuntimeException $exception) {
+                throw new RequestException('Unable to read request body', $request, previous: $exception);
+            }
+
+            // No more data for now, but the body is not at its end: sending it would truncate it
+            if (!$body->eof()) {
+                throw new RequestException('Request body is not completely available', $request);
             }
             $copy->rewind();
 

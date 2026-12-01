@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A request with a non-seekable body (socket, pipe) is now sent with its body and a matching `Content-Length`:
   the client copies such a body into a seekable stream before sending it, so it is also sent again on a retry or
-  on a redirect that keeps the body. Used directly, `CurlAdapter` no longer drops this body and `StreamAdapter`
-  no longer fails after having written the headers
+  on a redirect that keeps the body. A body that cannot be read completely is refused with a `RequestException`
+  before anything is sent. Used directly, `CurlAdapter` no longer drops this body and `StreamAdapter` no longer
+  fails after having written the headers
 
 ## [3.4.0] - 2026-11-24
 

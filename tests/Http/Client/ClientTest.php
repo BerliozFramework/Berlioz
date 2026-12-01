@@ -32,8 +32,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamInterface;
 use ReflectionMethod;
 use ReflectionObject;
+use RuntimeException;
 
 class ClientTest extends TestCase
 {
@@ -482,6 +484,7 @@ class ClientTest extends TestCase
         $adapter = new FakeAdapter(function (RequestInterface $request) use (&$sent) {
             $sent[] = [
                 $request->getBody()->isSeekable(),
+                $request->getBody()->tell(),
                 $request->getHeaderLine('Content-Length'),
                 (string)$request->getBody(),
             ];
@@ -499,8 +502,63 @@ class ClientTest extends TestCase
 
         $client->sendRequest(new Request('POST', 'http://localhost/', $body), ['retry' => 2, 'retryTime' => 0]);
 
-        // Body is sent with its real length, and again on the retry
-        $this->assertSame([[true, '7', 'payload'], [true, '7', 'payload']], $sent);
+        // Body is sent from its beginning with its real length, and again on the retry
+        $this->assertSame([[true, 0, '7', 'payload'], [true, 0, '7', 'payload']], $sent);
+    }
+
+    public function testSendRequest_nonSeekableBodyNotAvailable()
+    {
+        // Writer left open: the body has no more data for now, but is not at its end
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'part');
+        stream_set_blocking($reader, false);
+
+        $sent = 0;
+        $adapter = new FakeAdapter(function () use (&$sent) {
+            $sent++;
+
+            return new Response();
+        });
+        $client = new Client(adapter: $adapter);
+
+        try {
+            $client->sendRequest(new Request('POST', 'http://localhost/', new Stream($reader)));
+            $this->fail('A body that is not completely available must not be sent');
+        } catch (RequestException $exception) {
+            $this->assertSame('Request body is not completely available', $exception->getMessage());
+        } finally {
+            fclose($writer);
+        }
+
+        $this->assertSame(0, $sent);
+    }
+
+    public function testSendRequest_nonSeekableBodyReadFailure()
+    {
+        $failure = new RuntimeException('Unable to read stream');
+        $body = $this->createStub(StreamInterface::class);
+        $body->method('isReadable')->willReturn(true);
+        $body->method('isSeekable')->willReturn(false);
+        $body->method('eof')->willReturn(false);
+        $body->method('read')->willThrowException($failure);
+
+        $sent = 0;
+        $adapter = new FakeAdapter(function () use (&$sent) {
+            $sent++;
+
+            return new Response();
+        });
+        $client = new Client(adapter: $adapter);
+
+        try {
+            $client->sendRequest(new Request('POST', 'http://localhost/', $body));
+            $this->fail('A body that cannot be read must not be sent');
+        } catch (RequestException $exception) {
+            $this->assertSame('Unable to read request body', $exception->getMessage());
+            $this->assertSame($failure, $exception->getPrevious());
+        }
+
+        $this->assertSame(0, $sent);
     }
 
     public function testSendRequest_nonSeekableBodyOnRedirect()
