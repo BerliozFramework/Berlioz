@@ -84,10 +84,10 @@ readonly class AwsSqsQueue extends AbstractQueue implements PurgeableQueueInterf
     {
         $response = $this->sqsClient->getQueueAttributes([
             'QueueUrl' => $this->queueUrl,
-            'AttributeNames' => ['ApproximateNumberOfMessagesVisible'],
+            'AttributeNames' => ['ApproximateNumberOfMessages'],
         ]);
 
-        return (int)($response->get('Attributes')['ApproximateNumberOfMessagesVisible'] ?? 0);
+        return (int)($response->get('Attributes')['ApproximateNumberOfMessages'] ?? 0);
     }
 
     /**

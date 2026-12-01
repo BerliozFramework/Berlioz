@@ -10,6 +10,8 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\Router\Tests;
 
 use Berlioz\Http\Message\Request;
@@ -17,6 +19,7 @@ use Berlioz\Router\Attribute;
 use Berlioz\Router\Exception\RoutingException;
 use Berlioz\Router\Route;
 use Exception;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class RouteTest extends AbstractTestCase
 {
@@ -276,6 +279,61 @@ class RouteTest extends AbstractTestCase
 
         $this->assertTrue($route->test($this->getServerRequest('/my-path/1value1/value2')));
         $this->assertFalse($route->test($this->getServerRequest('/my-path/1va/lue1/value2')));
+    }
+
+    public static function provideLiteralPaths(): array
+    {
+        return [
+            ['/catalogue/C++', '/catalogue/CC'],
+            ['/sitemap.xml', '/sitemap-xml'],
+            ['/release/(stable)', '/release/stable'],
+        ];
+    }
+
+    #[DataProvider('provideLiteralPaths')]
+    public function testLiteralPathMatchesGeneratedPath(string $path, string $otherPath): void
+    {
+        $route = new Route($path, method: 'GET');
+
+        $generated = $route->generate();
+        $this->assertSame($path, $generated);
+        $this->assertTrue($route->test($this->getServerRequest($generated)));
+        $this->assertFalse($route->test($this->getServerRequest($otherPath)));
+    }
+
+    public function testLiteralPathsWithParentAndOptionalParameter(): void
+    {
+        $parent = new Route('/v1.0/{id::int}');
+        $parent->addRoute($route = new Route('/C++[.{ext:[a-z]{2,3}}]'));
+
+        $cases = [
+            '/v1.0/42/C++' => ['id' => '42'],
+            '/v1.0/42/C++.xml' => ['id' => '42', 'ext' => 'xml'],
+        ];
+        foreach ($cases as $expected => $parameters) {
+            $generated = $route->generate($parameters);
+            $this->assertSame($expected, $generated);
+            $attributes = [];
+            $this->assertTrue($route->test($this->getServerRequest($generated), $attributes));
+            $this->assertSame($parameters, $attributes);
+        }
+
+        $this->assertFalse($route->test($this->getServerRequest('/v1-0/42/C++')));
+        $this->assertFalse($route->test($this->getServerRequest('/v1.0/42/C++-xml')));
+        $this->assertFalse($route->test($this->getServerRequest('/v1.0/42/C++.123')));
+    }
+
+    public function testLiteralPathFromLegacyRouteCache(): void
+    {
+        $route = new Route('/sitemap.xml');
+        $data = $route->__serialize();
+        unset($data['compiled_path_regex']);
+        $data['path_regex'] = '/sitemap.xml';
+
+        $restored = new Route();
+        $restored->__unserialize($data);
+        $this->assertTrue($restored->test($this->getServerRequest($restored->generate())));
+        $this->assertFalse($restored->test($this->getServerRequest('/sitemap-xml')));
     }
 
     public function testTestRouteWithRequirements()
