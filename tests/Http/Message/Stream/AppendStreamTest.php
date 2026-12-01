@@ -169,6 +169,16 @@ class AppendStreamTest extends TestCase
         $this->assertNull($append->getSize());
     }
 
+    public function testGetSize_nonSeekable()
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'Bar');
+        fclose($writer);
+        $append = new AppendStream([new MemoryStream('Foo'), new Stream($reader)]);
+
+        $this->assertNull($append->getSize());
+    }
+
     public function testTell()
     {
         $append = new AppendStream([
