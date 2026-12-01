@@ -18,6 +18,7 @@ use Berlioz\Http\Client\Adapter\StreamAdapter;
 use Berlioz\Http\Client\Exception\NetworkException;
 use Berlioz\Http\Client\Tests\PhpServerTrait;
 use Berlioz\Http\Message\Request;
+use Berlioz\Http\Message\Stream;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -86,6 +87,27 @@ class AdapterTest extends TestCase
         $this->assertStringEndsWith('payload', (string)$response->getBody());
         $this->assertSame(0, $request->getBody()->tell());
         $this->assertSame('field=payload', $request->getBody()->getContents());
+    }
+
+    #[DataProvider('adapterProvider')]
+    public function testSendRequest_nonSeekableBody(AdapterInterface $adapter)
+    {
+        [$reader, $writer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        fwrite($writer, 'field=payload');
+        fclose($writer);
+
+        $response = $adapter->sendRequest(
+            new Request(
+                'POST',
+                'http://localhost:8080/request.php',
+                new Stream($reader),
+                ['Content-Type' => 'application/x-www-form-urlencoded', 'Content-Length' => '13'],
+            )
+        );
+        $contents = (string)$response->getBody();
+
+        $this->assertStringStartsWith('POST', $contents);
+        $this->assertStringEndsWith('payload', $contents);
     }
 
     #[DataProvider('adapterProvider')]
