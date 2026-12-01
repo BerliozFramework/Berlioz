@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-01
+
+### Fixed
+
+- [form] `Collection` accepts an element class name as its `prototype` option, just like an element instance.
+- [html-selector] `queryFromResponse()` parses the complete HTML document even if the seekable response body has already been read.
+- [http-client] `CurlAdapter::getTimings()` reports the current transfer’s measurements after a cURL error.
+  Unmeasured optional phases are `null`; unavailable send, wait and receive times are `-1`.
+  The exception’s `getCode()` returns the numeric cURL error.
+- [http-client] `CurlAdapter` timings of plain HTTP requests: `ssl` is `null` instead of a negative value, and `send` no longer
+  includes the DNS and connect phases.
+- [http-client] HAR exports keep the `send`, `wait` and `receive` timings non-negative, as required by HAR 1.2: an unavailable
+  timing (`-1`) is exported as `0`.
+- [http-client] The client no longer follows `Location` on `201 Created`. It returns the original response.
+  To retrieve the created resource, request its `Location` explicitly.
+- [http-client] `sendRequest()` now honors the client's `retry` and `retryTime` settings unless the request overrides them,
+  preventing a failed request from being sent again when retries are disabled.
+- [http-client] `StreamAdapter` now reports connection, send, wait, receive and total durations in milliseconds for successful requests.
+- [http-client] After a failed request, `StreamAdapter::getTimings()` reports that attempt's elapsed time and completed phases.
+  An incomplete connection is `null`; incomplete send, wait and receive phases are `-1`.
+- [http-client] Adapter response bodies are ready to read with `getContents()`, including after gzip or deflate decoding.
+  cURL response headers, serialized history bodies and HAR request text are still read in full.
+- [http-client] `Client::constructRequest()` rewinds bodies created from strings so `getContents()` can read them immediately.
+- [http-client] A HAR export leaves response bodies at their position, and `StreamAdapter` leaves the body of a sent request at
+  its position, so `getContents()` still reads them afterwards.
+- [http-client] A request with a non-seekable body (socket, pipe) is now sent with its body and a matching `Content-Length`:
+  the client copies such a body into a seekable stream before sending it, so it is also sent again on a retry or
+  on a redirect that keeps the body. A body that cannot be read completely is refused with a `RequestException`
+  before anything is sent. Used directly, `CurlAdapter` no longer drops this body and `StreamAdapter` no longer
+  fails after having written the headers
+- [http-client] The HAR export no longer fails when a request or response body has no known size: the body is exported with its
+  real size when it can be read again afterwards, otherwise it is left out with a `bodySize` of `-1`
+- [http-message] `AppendStream::read()` no longer loses the last byte of a non-seekable stream, reads by chunks instead of byte by
+  byte, returns an empty string when there is no stream to read (`eof()` is then `true`), and no longer loops
+  forever on a stream that has no data available yet
+- [http-message] `AppendStream::isSeekable()` and `MultipartStream::isSeekable()` return `false` when a stream added to a nested
+  `AppendStream` is not seekable, such as a non-seekable multipart part; `rewind()` is then refused before any
+  stream is moved
+- [http-message] `getContents()` now reads from the current cursor to EOF as specified by PSR-7. On an empty stream,
+  `$stream->write('x'); $stream->getContents();` now returns `''` instead of `'x'`. To read an entire seekable
+  stream, use `(string) $stream` or call `$stream->rewind()` before `$stream->getContents()`.
+  Streams created from strings or copies start at position zero, so an immediate `write()` now overwrites from the
+  beginning. To append, call `$stream->seek(0, SEEK_END)` before writing.
+- [http-message] `MultipartStream` no longer consumes a non-seekable part to detect its content type: the part is sent with its
+  contents and `application/octet-stream`, without a `content-length` header, unless these headers are given
+- [http-message] `getSize()` returns `null` instead of `0` for a stream on a socket, a pipe or a character device, whose size is
+  not known; `AppendStream` and `MultipartStream` then return `null` too instead of a size that is too short
+- [queue-manager] `DbQueue` now stores explicit availability dates in the queue's timezone, preserving delays across timezones.
+- [queue-manager] `AwsSqsQueue::size()` now reads the SQS `ApproximateNumberOfMessages` attribute to count available messages.
+- [queue-manager] Each deleted `RedisQueue` job now expires independently after `deletedJobsTtl` seconds; zero or a negative TTL keeps it indefinitely.
+  Readers of deleted metadata should use `GET <queue>:deleted:<jobId>` for new deletions and fall back to `HGET <queue>:deleted <jobId>` for older ones. The existing hash keeps its original expiry.
+- [router] Literal characters in route paths now match exactly: `/catalogue/C++` matches its generated URL and
+  `/sitemap.xml` no longer matches `/sitemap-xml`. Regular expressions outside placeholders are no longer
+  interpreted: use `/files/{type:css|js}/app` or `/assets/{path:.*}` for patterns. Remove manual escaping
+  from literals: write `/sitemap.xml` instead of `/sitemap\.xml`.
+
 ## [3.4.0] - 2026-11-24
 
 ### Added
