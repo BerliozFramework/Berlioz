@@ -10,6 +10,8 @@
  * file that was distributed with this source code, to the root.
  */
 
+declare(strict_types=1);
+
 namespace Berlioz\Http\Client\Tests;
 
 use Berlioz\Http\Client\Adapter\AdapterInterface;
@@ -224,6 +226,30 @@ class ClientTest extends TestCase
         $request = new Request('get', $uri);
         $client = new Client();
         $client->sendRequest($request);
+    }
+
+    public function testSessionHistory_failedStreamRequestTimings(): void
+    {
+        $adapter = new StreamAdapter();
+        $client = new Client(null, $adapter);
+        $client->get('http://localhost:8080/request.php');
+        $successTimings = $adapter->getTimings();
+        $this->assertNotNull($successTimings);
+
+        // HTTPS through an HTTPS proxy fails during request setup.
+        try {
+            $context = new HttpContext(proxy: 'https://proxy.invalid');
+            $client->get('https://origin.invalid', options: ['context' => $context]);
+            $this->fail('Expected the stream adapter to reject the proxy');
+        } catch (RequestException) {
+            $history = $client->getSession()->getHistory();
+            $this->assertCount(2, $history);
+            $this->assertSame($successTimings, $history->getFirst()->getTimings());
+            $failedTimings = $history->getLast()->getTimings();
+            $this->assertNotNull($failedTimings);
+            $this->assertNotSame($successTimings, $failedTimings);
+            $this->assertSame($adapter->getTimings(), $failedTimings);
+        }
     }
 
     public function testSessionHistory()
