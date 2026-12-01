@@ -72,6 +72,23 @@ class AdapterTest extends TestCase
     }
 
     #[DataProvider('adapterProvider')]
+    public function testSendRequest_keepsRequestBodyPosition(AdapterInterface $adapter)
+    {
+        $request = new Request(
+            'POST',
+            'http://localhost:8080/request.php',
+            'field=payload',
+            ['Content-Type' => 'application/x-www-form-urlencoded', 'Content-Length' => '13'],
+        );
+
+        $response = $adapter->sendRequest($request);
+
+        $this->assertStringEndsWith('payload', (string)$response->getBody());
+        $this->assertSame(0, $request->getBody()->tell());
+        $this->assertSame('field=payload', $request->getBody()->getContents());
+    }
+
+    #[DataProvider('adapterProvider')]
     public function testSendRequest_redirection(AdapterInterface $adapter)
     {
         $response = $adapter->sendRequest(new Request('GET', 'http://localhost:8080/request.php?redirect=1'));

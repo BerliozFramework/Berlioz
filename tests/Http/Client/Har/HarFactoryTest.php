@@ -41,6 +41,20 @@ class HarFactoryTest extends TestCase
         $this->assertSame(2, $request->getBody()->tell());
     }
 
+    public function testExportKeepsResponseBodyPosition(): void
+    {
+        $session = new Session();
+        $response = new Response('abcdef');
+        $response->getBody()->seek(2);
+        $session->getHistory()->add($session->getCookies(), new Request('GET', 'https://example.test/'), $response);
+
+        $har = json_decode(json_encode(HarFactory::createHarFromSession($session), JSON_THROW_ON_ERROR), true);
+        $entry = $har['log']['entries'][0];
+        $this->assertSame(base64_encode('abcdef'), $entry['response']['content']['text']);
+        $this->assertSame(2, $response->getBody()->tell());
+        $this->assertSame('cdef', $response->getBody()->getContents());
+    }
+
     public function testCreateHarFromSession()
     {
         $session = new Session();

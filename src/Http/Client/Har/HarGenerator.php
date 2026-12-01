@@ -247,14 +247,16 @@ class HarGenerator
             $response->getHeader('Set-Cookie')
         );
 
-        // Recopy stream content into memory
+        // Recopy stream content into memory, and leave the body where it was
         $stream = $response->getBody();
         if ($stream->isReadable() && $stream->getSize() > 0) {
             $tmp = fopen('php://memory', 'w+');
+            $position = $stream->tell();
             $stream->seek(0);
             while (!$stream->eof()) {
                 fwrite($tmp, $stream->read(8192));
             }
+            $stream->seek($position);
         }
 
         $content = new Har\Content(
