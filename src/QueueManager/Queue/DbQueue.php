@@ -23,6 +23,7 @@ use Berlioz\QueueManager\Job\JobInterface;
 use Berlioz\QueueManager\RateLimiter\NullRateLimiter;
 use Berlioz\QueueManager\RateLimiter\RateLimiterInterface;
 use DateInterval;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Hector\Connection\Connection;
 use Hector\Query\Component\Order;
@@ -225,12 +226,14 @@ readonly class DbQueue extends AbstractQueue implements PurgeableQueueInterface,
     public function pushRaw(mixed $payload, DateTimeInterface|DateInterval|int $delay = 0, int $attempts = 0): string
     {
         $now = $this->now();
+        $availableAt = DateTimeImmutable::createFromInterface($this->getAvailableDateTime($delay))
+            ->setTimezone($now->getTimezone());
 
         $this->getQueryBuilder()
             ->insert([
                 'create_time' => $now->format('Y-m-d H:i:s'),
                 'queue' => $this->name,
-                'availability_time' => $this->getAvailableDateTime($delay)->format('Y-m-d H:i:s'),
+                'availability_time' => $availableAt->format('Y-m-d H:i:s'),
                 'attempts' => $attempts,
                 'payload' => json_encode($payload),
             ]);
