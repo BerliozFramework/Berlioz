@@ -132,6 +132,13 @@ class StreamTest extends TestCase
         proc_close($process);
     }
 
+    public function testGetSize_characterDevice()
+    {
+        $stream = new Stream(fopen('/dev/null', 'r'));
+
+        $this->assertNull($stream->getSize());
+    }
+
     public function testTellSeekRewind()
     {
         $stream = new Stream($resource = fopen(__DIR__ . '/test.txt', 'r+'));
