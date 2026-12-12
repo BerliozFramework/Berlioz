@@ -513,6 +513,7 @@ class HttpAppTest extends TestCase
             ],
             'CGI without Location' => ['cgi-fcgi', 200, [], ['Status: 200 Custom Message']],
             'FPM accepted' => ['fpm-fcgi', 202, [], ['Status: 202 Custom Message']],
+            'FPM with Status header' => ['fpm-fcgi', 200, ['Status' => '404 Nope'], ['Status: 200 Custom Message']],
             'Apache with Location' => ['apache2handler', 200, ['Location' => '/jobs/1'], ['Location: /jobs/1']],
         ];
     }
