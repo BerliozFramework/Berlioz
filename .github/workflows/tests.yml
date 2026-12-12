@@ -59,7 +59,10 @@ jobs:
           coverage: xdebug
 
       - name: 'Install dependencies'
-        run: composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
+        run: composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress --no-audit
+
+      - name: 'Audit dependencies'
+        run: composer audit --locked
 
       - name: 'Execute tests'
         run: vendor/bin/phpunit --coverage-text --coverage-clover=coverage.clover
