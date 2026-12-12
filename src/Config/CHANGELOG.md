@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Allow `colinodell/json5` `^3.1`, which fixes [GHSA-3xg7-cw94-2qmp](https://github.com/colinodell/json5/security/advisories/GHSA-3xg7-cw94-2qmp), while retaining support for `^2.2.1`
+
 ## [3.5.0] - 2026-12-01
 
 _No changes in this release._
