@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-12
+
+### Fixed
+
+- [http-core] `HttpApp::print()` sends an explicit `Status` header under CGI/FastCGI to prevent nginx from turning a 200
+  response with a `Location` header into a 302 redirect
+- [http-core] `HttpApp::print()` no longer lets a `Status` header carried by a 200 response replace the HTTP status code
+  under CGI/FastCGI
+
+### Security
+
+- [config] Allow `colinodell/json5` `^3.1`, which fixes [GHSA-3xg7-cw94-2qmp](https://github.com/colinodell/json5/security/advisories/GHSA-3xg7-cw94-2qmp), while retaining support for `^2.2.1`
+
 ## [3.5.0] - 2026-12-01
 
 ### Fixed
