@@ -505,6 +505,36 @@ class HttpAppTest extends TestCase
         $this->assertSame($statusCode, http_response_code());
     }
 
+    public static function provideCgiStatus(): array
+    {
+        return [
+            'FPM with Location' => [
+                'fpm-fcgi', 200, ['Location' => '/jobs/1'], ['Location: /jobs/1', 'Status: 200 Custom Message'],
+            ],
+            'CGI without Location' => ['cgi-fcgi', 200, [], ['Status: 200 Custom Message']],
+            'FPM accepted' => ['fpm-fcgi', 202, [], ['Status: 202 Custom Message']],
+            'FPM with Status header' => ['fpm-fcgi', 200, ['Status' => '404 Nope'], ['Status: 200 Custom Message']],
+            'Apache with Location' => ['apache2handler', 200, ['Location' => '/jobs/1'], ['Location: /jobs/1']],
+        ];
+    }
+
+    #[DataProvider('provideCgiStatus')]
+    #[RunInSeparateProcess]
+    public function testPrint_cgiStatus(string $sapi, int $code, array $headers, array $expected): void
+    {
+        define('Berlioz\Http\Core\App\PHP_SAPI', $sapi);
+        $app = new HttpApp(new Core(new FakeDefaultDirectories(), false));
+        $response = new Response('', $code, $headers, 'Custom Message');
+
+        $app->print($response);
+
+        $this->assertSame($code, http_response_code());
+        if (null === ($emitted = $this->getEmittedHeaders())) {
+            $this->markTestSkipped('Xdebug is required to inspect headers in CLI.');
+        }
+        $this->assertSame($expected, $emitted);
+    }
+
     /**
      * Get headers emitted by header(), only recorded by Xdebug (CLI does not record them).
      *
