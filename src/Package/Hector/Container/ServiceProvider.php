@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace Berlioz\Package\Hector\Container;
 
 use Berlioz\Core\Core;
+use Berlioz\Core\Exception\CacheException;
 use Berlioz\Package\Hector\Debug\HectorSection;
 use Berlioz\Package\Hector\DefaultCacheDriver;
 use Berlioz\Package\Hector\Event\EventSubscriber;
@@ -24,6 +25,7 @@ use Berlioz\ServiceContainer\Container;
 use Berlioz\ServiceContainer\Inflector\Inflector;
 use Berlioz\ServiceContainer\Provider\AbstractServiceProvider;
 use Hector\Connection\Connection;
+use Hector\Migration\Event\MigrationAfterEvent;
 use Hector\Migration\MigrationRunner;
 use Hector\Migration\Provider\DirectoryProvider;
 use Hector\Migration\Provider\MigrationProviderInterface;
@@ -88,18 +90,32 @@ class ServiceProvider extends AbstractServiceProvider
         $ormService
             ->setFactory(
                 function (Core $core, Connection $connection) {
+                    $cache = new DefaultCacheDriver($core->getDirectories());
+                    $dispatcher = $core->getEventDispatcher();
                     $orm = OrmFactory::orm(
                         $core->getConfig()->get('hector'),
                         $connection,
-                        $core->getEventDispatcher(),
-                        new DefaultCacheDriver($core->getDirectories()),
+                        $dispatcher,
+                        $cache,
                     );
 
                     $this->setOrmTypes($orm, $core);
 
+                    $dispatcher->addEventListener(
+                        MigrationAfterEvent::class,
+                        static function (MigrationAfterEvent $event) use ($cache): void {
+                            if (!$event->isDryRun() && !$cache->delete(OrmFactory::CACHE_ORM_KEY)) {
+                                throw new CacheException(sprintf(
+                                    'Migration "%s" succeeded but the Hector schema cache could not be deleted.',
+                                    $event->getMigrationId(),
+                                ));
+                            }
+                        },
+                    );
+
                     // Dynamic events
                     if ($core->getConfig()->get('hector.dynamic_events', true)) {
-                        $core->getEventDispatcher()->addSubscriber(new EventSubscriber($core->getContainer()));
+                        $dispatcher->addSubscriber(new EventSubscriber($core->getContainer()));
                     }
 
                     return $orm;
