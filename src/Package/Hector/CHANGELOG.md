@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Invalidate the ORM schema cache after each successful migration or rollback, except during dry runs.
+
 ## [3.5.1] - 2026-12-12
 
 _No changes in this release._

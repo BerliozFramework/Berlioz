@@ -1,6 +1,6 @@
 {
   "hector": {
-    "dsn": "sqlite:memory:",
+    "dsn": "sqlite::memory:",
     "schemas": [
     ]
   }

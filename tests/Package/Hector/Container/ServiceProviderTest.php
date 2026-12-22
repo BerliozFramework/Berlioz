@@ -19,10 +19,16 @@ use Berlioz\Core\Core;
 use Berlioz\Core\Tests\RestoresErrorHandler;
 use Berlioz\Package\Hector\BerliozPackage;
 use Berlioz\Package\Hector\Container\ServiceProvider;
+use Berlioz\Package\Hector\DefaultCacheDriver;
 use Berlioz\Package\Hector\Exception\HectorException;
 use Berlioz\Package\Hector\TestProject\TestEnvDirectories;
 use Berlioz\Package\Hector\Tests\FakeOrm;
 use Hector\Connection\Connection;
+use Hector\Migration\MigrationRunner;
+use Hector\Migration\Provider\ArrayProvider;
+use Hector\Migration\ReversibleMigrationInterface;
+use Hector\Orm\OrmFactory;
+use Hector\Schema\Plan\Plan;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -161,5 +167,44 @@ class ServiceProviderTest extends TestCase
             [PDO::ATTR_TIMEOUT => 5, PDO::ATTR_EMULATE_PREPARES => false],
             $connection->__serialize()['options'],
         );
+    }
+
+    public function testMigrationsInvalidateOnlyTheSchemaCache(): void
+    {
+        $core = new Core(new TestEnvDirectories(), cache: false);
+        $core->getConfig()->addConfig(new ArrayAdapter([
+            'hector' => [
+                'dynamic_events' => false,
+                'migration' => ['provider' => ['type' => ArrayProvider::class]],
+            ],
+        ], priority: 1000));
+        $migration = $this->createStub(ReversibleMigrationInterface::class);
+        $migration->method('up')->willReturnCallback(fn(Plan $plan) => $plan->raw('CREATE TABLE users (id INTEGER)'));
+        $migration->method('down')->willReturnCallback(fn(Plan $plan) => $plan->drop('users'));
+        $core->getContainer()->add(new ArrayProvider(['create_users' => $migration]));
+        BerliozPackage::register($core->getContainer());
+        BerliozPackage::boot($core);
+
+        $runner = $core->getContainer()->get(MigrationRunner::class);
+        $cache = new DefaultCacheDriver($core->getDirectories());
+        $schema = $cache->get(OrmFactory::CACHE_ORM_KEY);
+        $cache->set('other', 'preserved');
+        try {
+            $this->assertSame(['create_users'], $runner->up(dryRun: true));
+            $this->assertTrue($cache->has(OrmFactory::CACHE_ORM_KEY));
+
+            $this->assertSame(['create_users'], $runner->up());
+            $this->assertFalse($cache->has(OrmFactory::CACHE_ORM_KEY));
+
+            $cache->set(OrmFactory::CACHE_ORM_KEY, $schema);
+            $this->assertSame(['create_users'], $runner->down(dryRun: true));
+            $this->assertTrue($cache->has(OrmFactory::CACHE_ORM_KEY));
+
+            $this->assertSame(['create_users'], $runner->down());
+            $this->assertFalse($cache->has(OrmFactory::CACHE_ORM_KEY));
+            $this->assertSame('preserved', $cache->get('other'));
+        } finally {
+            $cache->delete('other');
+        }
     }
 }
