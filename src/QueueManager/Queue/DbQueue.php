@@ -143,11 +143,14 @@ readonly class DbQueue extends AbstractQueue implements PurgeableQueueInterface,
         try {
             $this->connection->beginTransaction();
 
-            $jobRaw = $this->addBuilderConditions($this->getQueryBuilder())
+            $builder = $this->addBuilderConditions($this->getQueryBuilder())
                 ->orderBy('availability_time', Order::ORDER_ASC)
                 ->orderBy('job_id', Order::ORDER_ASC)
-                ->limit(1)
-                ->fetchOne(true, true); // Lock, skip locked
+                ->limit(1);
+
+            $jobRaw = method_exists($builder, 'forUpdate')
+                ? $builder->forUpdate(skipLocked: true)->fetchOne()
+                : $builder->fetchOne(true, true); // Hector < 1.7
 
             if (null === $jobRaw) {
                 $this->connection->commit();

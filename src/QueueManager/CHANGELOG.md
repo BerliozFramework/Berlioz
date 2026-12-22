@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `DbQueue::consume()` now uses `forUpdate()` on Hector 1.7+ to avoid deprecation warnings while preserving `SKIP LOCKED`.
+
 ## [3.5.1] - 2026-12-12
 
 _No changes in this release._
